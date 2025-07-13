@@ -13,6 +13,7 @@ from pdf2docx import Converter
 import fitz  # PyMuPDF
 from PyPDF2 import PdfMerger, PdfReader, PdfWriter
 import subprocess
+import traceback
 from flask import session
 from datetime import datetime
 import pillow_heif
@@ -20,7 +21,22 @@ from docx import Document
 
 
 progress_data = {}
-GHOSTSCRIPT_PATH = r"D:\\kripu\\gs10.05.1\\bin\\gswin64c.exe"
+
+# 🔵 Dynamically locate Ghostscript binary
+import shutil as pyshutil
+GHOSTSCRIPT_PATH = pyshutil.which('gs')
+if not GHOSTSCRIPT_PATH:
+    raise RuntimeError("Ghostscript binary 'gs' not found on the system PATH.")
+
+# 🔵 Log Ghostscript version for debugging
+def log_ghostscript_version():
+    try:
+        result = subprocess.run([GHOSTSCRIPT_PATH, "--version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+        print(f"Ghostscript version: {result.stdout.strip()}")
+    except Exception as e:
+        print(f"Failed to check Ghostscript version: {e}")
+
+log_ghostscript_version()
 
 app = Flask(__name__)
 app.secret_key = "6cf91f2456f547108638098ec5d26bc59613800eac4423cc2d746e2dea2febfe"
@@ -155,7 +171,7 @@ def compress_pdf_tool():
         progress_data[session_id] = 40
 
         try:
-            subprocess.run([
+            result = subprocess.run([
                 GHOSTSCRIPT_PATH,
                 "-sDEVICE=pdfwrite",
                 "-dCompatibilityLevel=1.4",
@@ -165,7 +181,11 @@ def compress_pdf_tool():
                 "-dBATCH",
                 f"-sOutputFile={output_path}",
                 input_path
-            ], check=True)
+            ], capture_output=True, text=True)
+
+            if result.returncode != 0:
+                print(f"Ghostscript Error: {result.stderr}")
+                raise Exception("Ghostscript compression failed.")
 
             # ✅ Add MyFiles24 metadata
             reader = PdfReader(output_path)
@@ -185,8 +205,10 @@ def compress_pdf_tool():
 
             return send_file(output_path, as_attachment=True, download_name=f"MyFiles24_compressed_{filename}")
         except Exception as e:
-            flash(f"Compression failed: {str(e)}", "danger")
+            print("Compression failed:", traceback.format_exc())
+            flash("Compression failed. Please try again later.", "danger")
             progress_data[session_id] = 0
+
     return render_template("compress_pdf_tool.html")
 
 @app.route("/image-to-image", methods=["GET", "POST"])
@@ -474,4 +496,5 @@ def pdf_to_word_tool():
     return render_template("pdf_to_word_tool.html")
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    port = int(os.environ.get("PORT", 8000))
+    app.run(host='0.0.0.0', port=port)
