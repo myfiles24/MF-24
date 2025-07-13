@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Terms & Conditions - {{ tool_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/legal.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+</head>
+<body>
+  <header class="main-header">
+    <div class="header-content">
+      <div class="logo">{{ tool_name }}</div>
+      <div class="header-quote">"Use responsibly, convert confidently."</div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="tool-page-container">
+      <a href="{{ url_for('home') }}" class="back-to-home">← Back to Home</a>
+      <h1>Terms & Conditions</h1>
+
+      <h3>1. Usage</h3>
+      <p>{{ tool_name }} is a free tool for converting and compressing files. By using this service, you agree to these terms.</p>
+
+      <h3>2. File Responsibility</h3>
+      <p>You are solely responsible for the files you upload. Do not upload files containing illegal, malicious, or copyrighted content you do not own.</p>
+
+      <h3>3. No Guarantee</h3>
+      <p>While we strive for accuracy and uptime, we do not guarantee uninterrupted service or error-free processing of files.</p>
+
+      <h3>4. Limitation of Liability</h3>
+      <p>{{ tool_name }} shall not be liable for any loss or damage arising from the use of this tool or from file conversion results.</p>
+
+      <h3>5. Service Changes</h3>
+      <p>We may modify or discontinue parts of {{ tool_name }} at any time without notice.</p>
+
+      <h3>6. Agreement</h3>
+      <p>By using this website, you agree to be bound by these terms and any future revisions posted on this page.</p>
+    </div>
+  </main>
+
+  <footer class="main-footer">
+    <p>© {{ current_year }} {{ tool_name }}. All rights reserved.</p>
+    <a href="{{ url_for('privacy') }}">Privacy Policy</a> | 
+    <a href="{{ url_for('terms') }}">Terms & Conditions</a>
+  </footer>
+</body>
+</html>

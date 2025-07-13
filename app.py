@@ -1,0 +1,477 @@
+import os
+import uuid
+import zipfile
+import io
+import tempfile
+import shutil
+from flask import Flask, render_template, request, send_file, url_for, flash, redirect, after_this_request
+from werkzeug.utils import secure_filename
+from PIL import Image, ImageDraw
+from pillow_heif import register_heif_opener
+register_heif_opener()
+from pdf2docx import Converter
+import fitz  # PyMuPDF
+from PyPDF2 import PdfMerger, PdfReader, PdfWriter
+import subprocess
+from flask import session
+from datetime import datetime
+import pillow_heif
+from docx import Document
+
+
+progress_data = {}
+GHOSTSCRIPT_PATH = r"D:\\kripu\\gs10.05.1\\bin\\gswin64c.exe"
+
+app = Flask(__name__)
+app.secret_key = "6cf91f2456f547108638098ec5d26bc59613800eac4423cc2d746e2dea2febfe"
+
+app.config["TOOL_NAME"] = "MyFiles24"
+
+@app.context_processor
+def inject_globals():
+    return {
+        "tool_name": app.config["TOOL_NAME"],
+        "current_year": datetime.now().year
+    }
+
+@app.before_request
+def assign_session_id():
+    if 'id' not in session:
+        session['id'] = str(uuid.uuid4())
+
+@app.route('/progress')
+def get_progress():
+    session_id = session.get('id')
+    return {'progress': progress_data.get(session_id, 0)}
+
+@app.route("/")
+def home():
+    return render_template("home_page.html")
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
+
+@app.context_processor
+def inject_now():
+    return {'current_year': datetime.now().year}
+
+@app.route('/compress-image', methods=['GET', 'POST'])
+def compress_image_tool():
+    session_id = session.get('id')
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        image = request.files.get("image_file")
+        input_quality = int(request.form.get("quality_slider", 75))
+        input_quality = max(1, min(input_quality, 100))
+
+        # Invert: 1% = original, 100% = max compression
+        quality = 100 - input_quality + 1
+
+        if image:
+            temp_dir = tempfile.mkdtemp()
+            filepath = os.path.join(temp_dir, "MyFiles24_compressed.jpg")
+            progress_data[session_id] = 40
+            img = Image.open(image)
+            img.convert("RGB").save(filepath, "JPEG", quality=quality)
+            progress_data[session_id] = 100
+
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
+            return send_file(filepath, as_attachment=True)
+        flash("No image uploaded", "danger")
+    return render_template("compress_image_tool.html")
+
+@app.route("/split-pdf", methods=["GET", "POST"])
+def split_pdf_tool():
+    session_id = session.get('id')
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        pdf_file = request.files.get("pdf_file")
+        if pdf_file:
+            temp_dir = tempfile.mkdtemp()
+            input_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
+            pdf_file.save(input_path)
+            reader = PdfReader(input_path)
+            output_dir = tempfile.mkdtemp()
+            for i, page in enumerate(reader.pages):
+                writer = PdfWriter()
+                writer.add_page(page)
+                writer.add_metadata({"/Producer": "MyFiles24"})
+                part_path = os.path.join(output_dir, f"MyFiles24_page_{i+1}.pdf")
+                with open(part_path, "wb") as f:
+                    writer.write(f)
+
+            zip_path = os.path.join(temp_dir, "MyFiles24_split_pdf.zip")
+            with zipfile.ZipFile(zip_path, 'w') as zipf:
+                for filename in os.listdir(output_dir):
+                    zipf.write(os.path.join(output_dir, filename), filename)
+            shutil.rmtree(output_dir)
+            progress_data[session_id] = 100
+
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
+            return send_file(zip_path, as_attachment=True)
+        flash("No PDF uploaded", "danger")
+    return render_template("split_pdf_tool.html")
+
+@app.route("/compress-pdf", methods=["GET", "POST"])
+def compress_pdf_tool():
+    session_id = session.get("id")
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        pdf_file = request.files.get("pdf_file")
+        compress_level = int(request.form.get("quality_slider", 75))
+
+        if not pdf_file:
+            flash("No PDF file uploaded.", "danger")
+            return redirect(request.url)
+
+        temp_dir = tempfile.mkdtemp()
+        filename = secure_filename(pdf_file.filename)
+        input_path = os.path.join(temp_dir, filename)
+        output_path = os.path.join(temp_dir, f"MyFiles24_compressed_{filename}")
+        pdf_file.save(input_path)
+
+        if compress_level <= 25:
+            preset = "/prepress"
+        elif compress_level <= 50:
+            preset = "/printer"
+        elif compress_level <= 75:
+            preset = "/ebook"
+        else:
+            preset = "/screen"
+
+        progress_data[session_id] = 40
+
+        try:
+            subprocess.run([
+                GHOSTSCRIPT_PATH,
+                "-sDEVICE=pdfwrite",
+                "-dCompatibilityLevel=1.4",
+                f"-dPDFSETTINGS={preset}",
+                "-dNOPAUSE",
+                "-dQUIET",
+                "-dBATCH",
+                f"-sOutputFile={output_path}",
+                input_path
+            ], check=True)
+
+            # ✅ Add MyFiles24 metadata
+            reader = PdfReader(output_path)
+            writer = PdfWriter()
+            for page in reader.pages:
+                writer.add_page(page)
+            writer.add_metadata({"/Producer": "MyFiles24"})
+            with open(output_path, "wb") as f:
+                writer.write(f)
+
+            progress_data[session_id] = 100
+
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
+            return send_file(output_path, as_attachment=True, download_name=f"MyFiles24_compressed_{filename}")
+        except Exception as e:
+            flash(f"Compression failed: {str(e)}", "danger")
+            progress_data[session_id] = 0
+    return render_template("compress_pdf_tool.html")
+
+@app.route("/image-to-image", methods=["GET", "POST"])
+def image_to_image_tool():
+    session_id = session.get('id')
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        image = request.files.get("image_file")
+        output_format = request.form.get("output_format", "png").lower()
+
+        if image:
+            temp_dir = tempfile.mkdtemp()
+            filename = f"MyFiles24_converted.{output_format}"
+            filepath = os.path.join(temp_dir, filename)
+
+
+            try:
+                img = Image.open(image)
+                progress_data[session_id] = 40
+
+                # Convert to RGB if needed
+                if output_format in ["jpg", "jpeg", "webp", "heic"]:
+                    img = img.convert("RGB")
+
+                # Actual saving logic
+                if output_format == "heic":
+                    img.save(filepath, format="HEIF")
+                else:
+                    format_map = {
+                        "jpg": "JPEG",
+                        "jpeg": "JPEG",
+                        "png": "PNG",
+                        "webp": "WEBP",
+                        "gif": "GIF"
+                    }
+                    img.save(filepath, format=format_map[output_format])
+
+                progress_data[session_id] = 100
+
+                @after_this_request
+                def cleanup(response):
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+                    return response
+
+                return send_file(filepath, as_attachment=True)
+
+            except Exception as e:
+                flash(f"Error converting image: {str(e)}", "danger")
+                return redirect(request.url)
+
+        flash("No image uploaded", "danger")
+    return render_template("image_to_image_tool.html")
+
+@app.route("/image-to-pdf", methods=["GET", "POST"])
+def image_to_pdf_tool():
+    session_id = session.get("id")
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        files = request.files.getlist("image_files")
+        layout = request.form.get("layout", "fit")  # 'fit' or 'a4'
+        orientation = request.form.get("orientation", "portrait")  # 'portrait' or 'landscape'
+
+        if not files or not any(f.filename for f in files):
+            flash("No image files uploaded", "danger")
+            return redirect(request.url)
+
+        images = [Image.open(f).convert("RGB") for f in files if f.filename]
+        temp_dir = tempfile.mkdtemp()
+        pdf_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
+        progress_data[session_id] = 40
+
+        if layout == "a4":
+            a4_size = (2480, 3508) if orientation == "portrait" else (3508, 2480)
+            formatted_images = []
+
+            for img in images:
+                bg = Image.new("RGB", a4_size, "white")
+                img = img.copy()
+                max_width = a4_size[0] - 80
+                max_height = a4_size[1] - 80
+                img.thumbnail((max_width, max_height), Image.LANCZOS)
+                offset = ((a4_size[0] - img.width) // 2, (a4_size[1] - img.height) // 2)
+                bg.paste(img, offset)
+                formatted_images.append(bg)
+
+            formatted_images[0].save(
+                pdf_path,
+                save_all=True,
+                append_images=formatted_images[1:],
+                resolution=300.0,
+                quality=100,
+                subsampling=0
+            )
+        else:
+            images[0].save(
+                pdf_path,
+                save_all=True,
+                append_images=images[1:],
+                resolution=300.0,
+                quality=100,
+                subsampling=0
+            )
+
+        # ✅ Add metadata after saving PDF
+        final_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
+        reader = PdfReader(pdf_path)
+        writer = PdfWriter()
+        for page in reader.pages:
+            writer.add_page(page)
+        writer.add_metadata({"/Producer": "MyFiles24"})
+        with open(final_path, "wb") as f:
+            writer.write(f)
+
+        progress_data[session_id] = 100
+
+        @after_this_request
+        def cleanup(response):
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            return response
+
+        return send_file(final_path, as_attachment=True)
+
+    return render_template("image_to_pdf_tool.html")
+
+
+@app.route("/merge-pdf", methods=["GET", "POST"])
+def merge_pdf_tool():
+    session_id = session.get('id')
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        files = request.files.getlist("pdf_files")
+        merger = PdfMerger()
+        for file in files:
+            if file.filename:
+                merger.append(PdfReader(file))
+        progress_data[session_id] = 40
+
+        temp_dir = tempfile.mkdtemp()
+        pdf_path = os.path.join(temp_dir, "MyFiles24_merged.pdf")
+        with open(pdf_path, "wb") as f:
+            merger.write(f)
+
+        # ✅ Add metadata
+        writer = PdfWriter()
+        for file in files:
+            reader = PdfReader(file)
+            for page in reader.pages:
+                writer.add_page(page)
+        writer.add_metadata({"/Producer": "MyFiles24"})
+        with open(pdf_path, "wb") as f:
+            writer.write(f)
+
+        progress_data[session_id] = 100
+
+        @after_this_request
+        def cleanup(response):
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            return response
+
+        return send_file(pdf_path, as_attachment=True)
+    return render_template("merge_pdf_tool.html")
+
+@app.route("/pdf-to-zip", methods=["GET", "POST"])
+def pdf_to_zip_tool():
+    session_id = session.get('id')
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        files = request.files.getlist("pdf_files")
+        if files:
+            temp_dir = tempfile.mkdtemp()
+            zip_path = os.path.join(temp_dir, "MyFiles24_pdf_files.zip")
+            with zipfile.ZipFile(zip_path, 'w') as zipf:
+                for pdf_file in files:
+                    if pdf_file.filename:
+                        filename = secure_filename(pdf_file.filename)
+                        filepath = os.path.join(temp_dir, f"MyFiles24_{filename}")
+                        pdf_file.save(filepath)
+                        zipf.write(filepath, arcname=filename)
+            progress_data[session_id] = 100
+
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
+            return send_file(zip_path, as_attachment=True)
+        flash("No PDF files uploaded", "danger")
+    return render_template("pdf_to_zip_tool.html")
+
+@app.route("/pdf-to-images", methods=["GET", "POST"])
+def pdf_to_images_tool():
+    session_id = session.get("id")
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        pdf_file = request.files.get("pdf_file")
+        output_format = request.form.get("output_format", "png").lower()
+
+        if not pdf_file:
+            flash("No PDF file uploaded.", "danger")
+            return redirect(request.url)
+
+        if output_format not in ["png", "jpg"]:
+            flash("Invalid output format.", "danger")
+            return redirect(request.url)
+
+        temp_dir = tempfile.mkdtemp()
+        input_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
+        pdf_file.save(input_path)
+
+        doc = fitz.open(input_path)
+        output_images = []
+
+        progress_data[session_id] = 40
+
+        for page_num in range(len(doc)):
+            page = doc.load_page(page_num)
+            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))  # High quality
+
+            # JPG must be RGB (no alpha channel)
+            if output_format == "jpg" and pix.alpha:
+                pix = fitz.Pixmap(fitz.csRGB, pix)
+
+            img_path = os.path.join(temp_dir, f"MyFiles24_page_{page_num + 1}.{output_format}")
+            pix.save(img_path)
+            output_images.append(img_path)
+
+        # Zip all images
+        zip_path = os.path.join(temp_dir, f"MyFiles24_pdf_images_{uuid.uuid4().hex}.zip")
+        with zipfile.ZipFile(zip_path, "w") as zipf:
+            for img in output_images:
+                zipf.write(img, arcname=os.path.basename(img))
+
+        progress_data[session_id] = 100
+
+        @after_this_request
+        def cleanup(response):
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            return response
+
+        return send_file(zip_path, as_attachment=True, download_name=os.path.basename(zip_path))
+
+    return render_template("pdf_to_images_tool.html")
+
+@app.route("/pdf-to-word", methods=["GET", "POST"])
+def pdf_to_word_tool():
+    session_id = session.get('id')
+    if request.method == "POST":
+        progress_data[session_id] = 10
+        pdf_file = request.files.get("pdf_file")
+        if pdf_file:
+            temp_dir = tempfile.mkdtemp()
+            pdf_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
+            pdf_file.save(pdf_path)
+            docx_path = os.path.join(temp_dir, "MyFiles24_converted.docx")
+            progress_data[session_id] = 40
+
+            # Convert PDF to DOCX
+            cv = Converter(pdf_path)
+            cv.convert(docx_path)
+            cv.close()
+
+            # ✅ Remove metadata (safely)
+            doc = Document(docx_path)
+            props = doc.core_properties
+            props.author = ""
+            props.title = "Generated by MyFiles24"
+            props.subject = ""
+            props.keywords = ""
+            props.comments = ""
+            props.last_modified_by = ""
+            props.created = datetime.utcnow()
+            props.modified = datetime.utcnow()
+            doc.save(docx_path)
+
+            progress_data[session_id] = 100
+
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
+            return send_file(docx_path, as_attachment=True)
+
+        flash("No PDF uploaded", "danger")
+    return render_template("pdf_to_word_tool.html")
+
+if __name__ == "__main__":
+    app.run(debug=True)

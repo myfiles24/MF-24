@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Privacy Policy - {{ tool_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/legal.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+</head>
+<body>
+  <header class="main-header">
+    <div class="header-content">
+      <div class="logo">{{ tool_name }}</div>
+      <div class="header-quote">"Your files, your privacy."</div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="tool-page-container">
+      <a href="{{ url_for('home') }}" class="back-to-home">← Back to Home</a>
+      <h1>Privacy Policy</h1>
+
+      <p>At <strong>{{ tool_name }}</strong>, we respect your privacy and are committed to protecting your personal data.</p>
+
+      <h3>1. No File Storage</h3>
+      <p>We do not store any uploaded or processed files on our servers permanently. Files are deleted automatically after processing and download.</p>
+
+      <h3>2. No Account Required</h3>
+      <p>You can use {{ tool_name }} without creating an account. We do not collect personal information like name, email, or phone number.</p>
+
+      <h3>3. Cookies</h3>
+      <p>{{ tool_name }} does not use any tracking cookies or advertising cookies. Only essential session cookies are used to maintain functionality during your visit.</p>
+
+      <h3>4. Analytics</h3>
+      <p>We may use anonymous analytics to understand usage trends and improve our services, but no personally identifiable information is tracked or recorded.</p>
+
+      <h3>5. Data Security</h3>
+      <p>All file processing is done securely, and temporary files are deleted after use. HTTPS encryption is enforced for all communications.</p>
+
+      <h3>6. Policy Updates</h3>
+      <p>We may update this Privacy Policy from time to time. Continued use of {{ tool_name }} means you accept the latest policy version.</p>
+
+    </div>
+  </main>
+  <footer class="main-footer">
+    <p>© {{ current_year }} {{ tool_name }}. All rights reserved.</p>
+    <a href="{{ url_for('privacy') }}">Privacy Policy</a> | 
+    <a href="{{ url_for('terms') }}">Terms & Conditions</a>
+  </footer>
+</body>
+</html>

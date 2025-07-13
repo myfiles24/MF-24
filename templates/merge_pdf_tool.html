@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Merge PDFs - {{ tool_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+</head>
+<body>
+<header class="main-header">
+  <div class="header-content">
+    <div class="logo">{{ tool_name }}</div>
+    <div class="header-quote">"Simplify your work, transform your files effortlessly."</div>
+  </div>
+</header>
+
+<main class="main-content">
+  <div class="tool-page-container">
+    <a href="{{ url_for('home') }}" class="back-to-home">← Back to Home</a>
+    <h1>Merge PDFs</h1>
+    <p class="description">Combine multiple PDF files into a single document.</p>
+
+    <form method="POST" enctype="multipart/form-data" class="conversion-form">
+      <div class="upload-section" id="drop-area">
+        <input type="file" id="pdf-files-upload" name="pdf_files" accept="application/pdf" multiple required>
+        <label for="pdf-files-upload" class="custom-file-upload">Choose PDFs or Drag & Drop</label>
+        <span id="file-chosen">No files chosen</span>
+      </div>
+
+      <div class="progress my-3">
+        <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%">0%</div>
+      </div>
+
+      <button type="submit" class="action-button">Merge</button>
+    </form>
+
+    <div class="tool-description-box">
+      <h4>How to use this tool:</h4>
+      <ul>
+        <li><strong>Step 1:</strong> Upload multiple PDF files.</li>
+        <li><strong>Step 2:</strong> Click merge to combine them into one document.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<script>
+  const form = document.querySelector(".conversion-form");
+  const progressBar = document.getElementById("progressBar");
+  const dropArea = document.getElementById("drop-area");
+  const input = document.getElementById("pdf-files-upload");
+  const chosen = document.getElementById("file-chosen");
+
+  // ⏳ Progress bar updater
+  form.addEventListener("submit", () => {
+    progressBar.style.width = "0%";
+    progressBar.textContent = "0%";
+
+    const interval = setInterval(() => {
+      fetch("/progress")
+        .then(res => res.json())
+        .then(data => {
+          const percent = data.progress || 0;
+          progressBar.style.width = percent + "%";
+          progressBar.textContent = percent + "%";
+          if (percent >= 100) clearInterval(interval);
+        });
+    }, 400);
+  });
+
+  // 📁 File name display
+  input.addEventListener("change", () => {
+    chosen.textContent = input.files.length
+      ? Array.from(input.files).map(f => f.name).join(", ")
+      : "No files chosen";
+  });
+
+  // 🧲 Drag & drop handling
+  dropArea.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropArea.classList.add("hover");
+  });
+  dropArea.addEventListener("dragleave", () => dropArea.classList.remove("hover"));
+  dropArea.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropArea.classList.remove("hover");
+    if (e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      chosen.textContent = Array.from(e.dataTransfer.files).map(f => f.name).join(", ");
+    }
+  });
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

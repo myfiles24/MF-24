@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Compress PDF - {{ tool_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+</head>
+<body>
+<header class="main-header">
+  <div class="header-content">
+    <div class="logo">{{ tool_name }}</div>
+    <div class="header-quote">"Simplify your work, transform your files effortlessly."</div>
+  </div>
+</header>
+
+<main class="main-content">
+  <div class="tool-page-container">
+    <a href="{{ url_for('home') }}" class="back-to-home">← Back to Home</a>
+    <h1>Compress PDF</h1>
+    <p class="description">Reduce the size of your PDF file using smart compression.</p>
+
+    <form method="POST" enctype="multipart/form-data" class="conversion-form">
+      <div class="upload-section" id="drop-area">
+        <input type="file" id="pdf-file-upload" name="pdf_file" accept="application/pdf" required>
+        <label for="pdf-file-upload" class="custom-file-upload">Choose PDF or Drag & Drop</label>
+        <span id="file-chosen">No file chosen</span>
+      </div>
+
+      <div class="compression-slider-container">
+  <label for="quality_slider">
+    Compression Level: <span id="qualityValue">75%</span> <span id="qualityLabel">(Medium)</span>
+  </label>
+  <input type="range" id="quality_slider" name="quality_slider" min="1" max="100" value="75" oninput="updateQualityValue(this.value)">
+</div>
+
+      <div class="progress my-3">
+        <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%">0%</div>
+      </div>
+
+      <button type="submit" class="action-button">Compress PDF</button>
+    </form>
+
+    <div class="tool-description-box">
+      <h4>How to use this tool:</h4>
+      <ul>
+        <li><strong>Step 1:</strong> Upload a PDF file.</li>
+        <li><strong>Step 2:</strong> Select compression level (1% = original, 100% = max compression).</li>
+        <li><strong>Step 3:</strong> Click compress and download your optimized file.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<script>
+
+const form = document.querySelector(".conversion-form");
+const progressBar = document.getElementById("progressBar");
+const dropArea = document.getElementById("drop-area");
+const input = document.getElementById("pdf-file-upload");
+const chosen = document.getElementById("file-chosen");
+
+// 📦 Progress bar fetch
+form.addEventListener("submit", () => {
+  progressBar.style.width = "0%";
+  progressBar.textContent = "0%";
+
+  const interval = setInterval(() => {
+    fetch("/progress")
+      .then(res => res.json())
+      .then(data => {
+        let percent = data.progress || 0;
+        progressBar.style.width = percent + "%";
+        progressBar.textContent = percent + "%";
+
+        if (percent >= 100) {
+          clearInterval(interval);
+        }
+      });
+  }, 500);
+});
+
+// 📉 Slider %
+function updateQualityValue(val) {
+  document.getElementById("qualityValue").innerText = val + "%";
+
+  let label = "(Minimal)";
+  if (val >= 75) label = "(High)";
+  else if (val >= 50) label = "(Medium)";
+  else if (val >= 25) label = "(Low)";
+
+  document.getElementById("qualityLabel").innerText = label;
+}
+
+
+// 📁 Show selected file name
+input.addEventListener("change", () => {
+  chosen.textContent = input.files.length ? input.files[0].name : "No file chosen";
+});
+
+// 🧲 Drag & drop support
+dropArea.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropArea.classList.add("hover");
+});
+
+dropArea.addEventListener("dragleave", () => {
+  dropArea.classList.remove("hover");
+});
+
+dropArea.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropArea.classList.remove("hover");
+  if (e.dataTransfer.files.length) {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(e.dataTransfer.files[0]); // first file only
+    input.files = dataTransfer.files;
+    input.dispatchEvent(new Event('change')); // ✅ force label to update
+  }
+
+  if (e.dataTransfer.files.length) {
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(e.dataTransfer.files[0]); // only first file
+  input.files = dataTransfer.files;
+
+  // Manually trigger change so filename updates
+  input.dispatchEvent(new Event('change'));
+}
+
+});
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
