@@ -39,7 +39,7 @@ def log_ghostscript_version():
 log_ghostscript_version()
 
 app = Flask(__name__)
-app.secret_key = "6cf91f2456f547108638098ec5d26bc59613800eac4423cc2d746e2dea2febfe"
+app.secret_key = "165a5b9bf2767a2cc5cb46e949de35466433925a844f026a651aa15d86b82384"
 
 app.config["TOOL_NAME"] = "MyFiles24"
 
