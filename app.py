@@ -72,6 +72,10 @@ def privacy():
 def terms():
     return render_template("terms.html")
 
+@app.route('/sitemap.xml')
+def sitemap():
+    return send_file('static/sitemap.xml', mimetype='application/xml')
+
 @app.context_processor
 def inject_now():
     return {'current_year': datetime.now().year}
