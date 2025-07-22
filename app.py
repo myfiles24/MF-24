@@ -15,6 +15,7 @@ from PyPDF2 import PdfMerger, PdfReader, PdfWriter
 import subprocess
 import traceback
 from flask import session
+from flask import send_from_directory
 from datetime import datetime
 import pillow_heif
 from docx import Document
@@ -75,6 +76,10 @@ def terms():
 @app.route('/sitemap.xml')
 def sitemap():
     return send_file('static/sitemap.xml', mimetype='application/xml')
+
+@app.route('/robots.txt')
+def robots():
+    return send_from_directory(app.static_folder, 'robots.txt', mimetype='text/plain')
 
 @app.context_processor
 def inject_now():
