@@ -5,6 +5,8 @@ import io
 import tempfile
 import shutil
 from flask import Flask, render_template, request, send_file, url_for, flash, redirect, after_this_request
+from flask_compress import Compress
+from flask_minify import Minify
 from werkzeug.utils import secure_filename
 from PIL import Image, ImageDraw
 from pillow_heif import register_heif_opener
@@ -40,6 +42,8 @@ def log_ghostscript_version():
 log_ghostscript_version()
 
 app = Flask(__name__)
+Compress(app)
+Minify(app=app, html=True, js=True, cssless=True)
 app.secret_key = "165a5b9bf2767a2cc5cb46e949de35466433925a844f026a651aa15d86b82384"
 
 app.config["TOOL_NAME"] = "MyFiles24"
