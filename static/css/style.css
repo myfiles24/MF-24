@@ -1,68 +1,64 @@
-/* style.css: એપ્લિકેશન માટેની સામાન્ય/ગ્લોબલ સ્ટાઇલ */
-
-/* મૂળભૂત રીસેટ્સ */
 html, body {
     margin: 0;
     padding: 0;
-    box-sizing: border-box; /* ખાતરી કરે છે કે padding અને border એલિમેન્ટની કુલ પહોળાઈ અને ઊંચાઈમાં શામેલ છે */
+    box-sizing: border-box; 
 }
 
 body {
     font-family: 'Roboto', sans-serif;
-    background-color: #f4f7f6; /* આછો ગ્રે બેકગ્રાઉન્ડ */
-    color: #333; /* ડિફોલ્ટ ટેક્સ્ટ કલર */
-    line-height: 1.6; /* વાંચવા યોગ્યતા માટે લાઇન ઊંચાઈ */
+    background-color: #f4f7f6; 
+    color: #333; 
+    line-height: 1.6; 
 }
 
 .main-header {
-    width: 100%; /* હેડરને સંપૂર્ણ પહોળાઈમાં વિસ્તરે તેની ખાતરી કરો */
-    background-color: #8da68f; /* લીલોતરી હેડર કલર (તમારી ઇમેજ મુજબ) */
-    padding: 15px 0; /* ઉપર અને નીચે પેડિંગ */
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* હળવો પડછાયો */
-    position: sticky; /* સ્ક્રોલ કરતી વખતે હેડરને ટોચ પર રાખો */
+    width: 100%; 
+    background-color: #8da68f; 
+    padding: 15px 0; 
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); 
     top: 0;
-    z-index: 1000; /* ખાતરી કરો કે તે અન્ય સામગ્રીની ઉપર દેખાય છે */
+    z-index: 1000; 
 }
 
 .header-content {
-    max-width: 1200px; /* હેડર કન્ટેન્ટની મહત્તમ પહોળાઈ */
-    margin: 0 auto; /* હેડરની અંદર કન્ટેન્ટને કેન્દ્રિત કરો */
-    display: flex; /* ફ્લેક્સબોક્સ લેઆઉટનો ઉપયોગ કરો */
-    justify-content: space-between; /* લોગો અને ક્વોટ વચ્ચે જગ્યા વિતરિત કરો */
-    align-items: center; /* આઇટમને ઊભી રીતે કેન્દ્રિત કરો */
-    padding: 0 20px; /* કન્ટેન્ટની અંદર બાજુઓ પર પેડિંગ */
+    max-width: 1200px; 
+    margin: 0 auto; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    padding: 0 20px; 
 }
 
 .logo {
-    color: #fff; /* લોગો ટેક્સ્ટ માટે સફેદ કલર */
-    font-size: 2em; /* લોગો ફોન્ટ સાઈઝ */
-    font-weight: 700; /* બોલ્ડ ફોન્ટ */
-    text-transform: uppercase; /* બધા અક્ષરોને મોટા અક્ષરોમાં રૂપાંતરિત કરો */
+    color: #fff; 
+    font-size: 2em; 
+    font-weight: 700; 
+    text-transform: uppercase; 
 }
 
-/* સર્ચ બારની સ્ટાઇલ અહીંથી દૂર કરવામાં આવી છે કારણ કે તે home.css માં છે અથવા કાઢી નાખવામાં આવી છે */
+
 
 .main-content {
-    max-width: 1200px; /* મુખ્ય સામગ્રી વિસ્તારની મહત્તમ પહોળાઈ */
-    margin: 20px auto; /* ઉપર/નીચે માર્જિન અને આડું કેન્દ્રિત કરો */
-    padding: 20px; /* અંદર પેડિંગ */
-    border-radius: 8px; /* ગોળ કિનારીઓ */
+    max-width: 1200px;
+    margin: 20px auto; 
+    padding: 20px;
+    border-radius: 8px; 
 }
 
 #content-main {
-     background-color: #fff; /* સફેદ બેકગ્રાઉન્ડ */
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.05); /* હળવો પડછાયો */
+     background-color: #fff; 
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
     
 }
-/* ટૂલ પૃષ્ઠની વિશિષ્ટ સ્ટાઇલ (જેમ કે split-pdf-tool.html) */
+
 .tool-page-container {
-    max-width: 800px; /* ટૂલ પેજ કન્ટેનરની મહત્તમ પહોળાઈ */
-    margin: 0 auto; /* કેન્દ્રિત કરો */
-    padding: 20px; /* અંદર પેડિંગ */
-    background-color: #fff; /* સફેદ બેકગ્રાઉન્ડ */
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.05); /* હળવો પડછાયો */
-    border-radius: 8px; /* ગોળ કિનારીઓ */
-    text-align: center; /* ટેક્સ્ટને કેન્દ્રિત કરો */
+    max-width: 800px; 
+    margin: 0 auto; 
+    padding: 20px; 
+    background-color: #fff;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.05); 
+    border-radius: 8px; 
+    text-align: center; 
 }
 
 .tool-page-container h1 {
@@ -77,64 +73,62 @@ body {
 }
 
 .back-to-home {
-    display: inline-block; /* ઇનલાઇન-બ્લોક તરીકે પ્રદર્શિત કરો */
+    display: inline-block; 
     margin-bottom: 20px;
-    color: #8da68f; /* લીલોતરી કલર */
-    text-decoration: none; /* અન્ડરલાઇન દૂર કરો */
+    color: #8da68f; 
+    text-decoration: none; 
     font-weight: 700;
-    transition: color 0.3s ease; /* કલર પર હળવી સંક્રમણ અસર */
+    transition: color 0.3s ease;
 }
 
 .back-to-home:hover {
-    text-decoration: underline; /* હોવર પર અન્ડરલાઇન ઉમેરો */
+    text-decoration: underline; 
 }
 
-/* ફાઇલ અપલોડ સ્ટાઇલ */
 .upload-section {
-    border: 2px dashed #ccc; /* ડેશવાળી બોર્ડર */
-    padding: 40px 20px; /* અંદર પેડિંગ */
+    border: 2px dashed #ccc; 
+    padding: 40px 20px; 
     text-align: center;
     margin-bottom: 20px;
-    border-radius: 8px; /* ગોળ કિનારીઓ */
-    background-color: #f9f9f9; /* આછો ગ્રે બેકગ્રાઉન્ડ */
-    cursor: pointer; /* હોવર પર પોઇન્ટર કર્સર */
-    transition: border-color 0.3s ease; /* બોર્ડર કલર પર સંક્રમણ */
+    border-radius: 8px; 
+    background-color: #f9f9f9; 
+    cursor: pointer; 
+    transition: border-color 0.3s ease; 
 }
 
 .upload-section:hover {
-    border-color: #8da68f; /* લીલોતરી હોવર કલર */
+    border-color: #8da68f; 
 }
 
 .custom-file-upload {
-    display: inline-block; /* ઇનલાઇન-બ્લોક તરીકે પ્રદર્શિત કરો */
-    background-color: #8da68f; /* લીલોતરી બટન કલર */
-    color: white; /* સફેદ ટેક્સ્ટ કલર */
+    display: inline-block; 
+    background-color: #8da68f; 
+    color: white; 
     padding: 12px 25px;
     border-radius: 5px;
     cursor: pointer;
     font-size: 1.1em;
     font-weight: 700;
-    transition: background-color 0.3s ease; /* બેકગ્રાઉન્ડ કલર પર સંક્રમણ */
+    transition: background-color 0.3s ease; 
 }
 
 .custom-file-upload:hover {
-    background-color: #6d856f; /* હોવર પર ઘાટો લીલોતરી */
+    background-color: #6d856f; 
 }
 
-/* ડિફોલ્ટ ફાઇલ ઇનપુટ છુપાવો */
 input[type="file"] {
     display: none;
 }
 
 #file-chosen {
-    display: block; /* બ્લોક તરીકે પ્રદર્શિત કરો */
+    display: block; 
     margin-top: 15px;
     color: #555;
     font-size: 0.9em;
 }
 
 .action-button {
-    background-color: #4CAF50; /* મુખ્ય એક્શન બટનનો લીલો કલર */
+    background-color: #4CAF50; 
     color: white;
     padding: 15px 30px;
     border: none;
@@ -142,13 +136,13 @@ input[type="file"] {
     cursor: pointer;
     font-size: 1.2em;
     font-weight: 700;
-    transition: background-color 0.3s ease; /* બેકગ્રાઉન્ડ કલર પર સંક્રમણ */
-    width: auto; /* બટનને ડિફોલ્ટ રૂપે સંપૂર્ણ પહોળાઈમાં વિસ્તરતું અટકાવો */
-    display: inline-block; /* width auto ને કામ કરવા દે છે અને જો જરૂર હોય તો margin auto */
+    transition: background-color 0.3s ease; 
+    width: auto; 
+    display: inline-block; 
 }
 
 .action-button:hover {
-    background-color: #45a049; /* હોવર પર ઘાટો લીલો */
+    background-color: #45a049; 
 }
 
 .output-format-selection {
@@ -191,8 +185,8 @@ input[type="file"] {
     transition: opacity .2s;
     border-radius: 5px;
     cursor: pointer;
-    -webkit-appearance: none; /* Safari/Chrome માટે */
-    appearance: none; /* સ્ટાન્ડર્ડ પ્રોપર્ટી */
+    -webkit-appearance: none; 
+    appearance: none; 
 }
 
 .compression-slider-container input[type="range"]::-webkit-slider-thumb {
@@ -201,7 +195,7 @@ input[type="file"] {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #8da68f; /* લીલોતરી થમ્બ */
+    background: #8da68f; 
     cursor: pointer;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
@@ -210,14 +204,14 @@ input[type="file"] {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #8da68f; /* લીલોતરી થમ્બ */
+    background: #8da68f; 
     cursor: pointer;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
 .tool-description-box {
-    background-color: #e9f5e9; /* આછો લીલો બેકગ્રાઉન્ડ */
-    border-left: 5px solid #4CAF50; /* લીલો બોર્ડર */
+    background-color: #e9f5e9; 
+    border-left: 5px solid #4CAF50; 
     padding: 20px;
     margin-top: 30px;
     border-radius: 5px;
@@ -233,7 +227,7 @@ input[type="file"] {
 }
 
 .tool-description-box ul {
-    list-style: none; /* મૂળભૂત બુલેટ્સ દૂર કરો */
+    list-style: none; 
     padding: 0;
     margin: 0;
 }
@@ -248,7 +242,6 @@ input[type="file"] {
     color: #333;
 }
 
-/* ફ્લેશ મેસેજીસ */
 .flash-messages {
     margin-top: 20px;
     padding: 15px;
@@ -281,10 +274,9 @@ input[type="file"] {
     border: 1px solid #bee5eb;
 }
 
-/* Responsive Adjustments (સામાન્ય) */
 @media (max-width: 768px) {
     .header-content {
-        flex-direction: column; /* લોગો અને ક્વોટને ઊભી રીતે ગોઠવો */
+        flex-direction: column;
         text-align: center;
         padding: 0 10px;
     }
@@ -297,12 +289,12 @@ input[type="file"] {
     .header-quote {
         font-size: 0.9em;
         margin-top: 5px;
-        max-width: 90%; /* નાની સ્ક્રીન માટે મહત્તમ પહોળાઈ ગોઠવો */
+        max-width: 90%; 
     }
 
     .main-content {
         margin: 15px auto;
-        padding: 15px; /* પેડિંગ ઘટાડો */
+        padding: 15px; 
     }
 
     .tool-page-container {
@@ -332,11 +324,10 @@ input[type="file"] {
     }
 
     .compression-slider-container input[type="range"] {
-        width: 90%; /* સ્લાઇડરને નાની સ્ક્રીન પર વધુ પહોળાઈ લેવા દો */
+        width: 90%; 
     }
 }
 
-/* ખૂબ નાની સ્ક્રીન (દા.ત., મોબાઇલ ફોન) માટે વધારાની મીડિયા ક્વેરી */
 @media (max-width: 480px) {
     .logo {
         font-size: 1.6em;
@@ -344,7 +335,7 @@ input[type="file"] {
     .header-quote {
         font-size: 0.8em;
     }
-    .tools-grid { /* હોમ.css માંથી આ ઓવરરાઇડ કરી શકે છે */
+    .tools-grid { 
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
         gap: 10px;
     }
@@ -354,11 +345,11 @@ input[type="file"] {
     .tool-card p {
         font-size: 0.75em;
     }
-    .tool-icon { /* હોમ.css માંથી આ ઓવરરાઇડ કરી શકે છે */
+    .tool-icon { 
         width: 70px;
         height: 70px;
     }
-    .tool-icon img { /* હોમ.css માંથી આ ઓવરરાઇડ કરી શકે છે */
+    .tool-icon img { 
         width: 60px;
         height: 60px;
     }
