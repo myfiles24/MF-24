@@ -1,12 +1,10 @@
-/* home.css: home_page.html માટેની વિશિષ્ટ સ્ટાઇલ */
-
 .hero-section {
     text-align: center;
     padding: 40px 20px;
     margin-bottom: 30px;
-    background-color: transparent; /* હીરો સેક્શન બેકગ્રાઉન્ડ પારદર્શક બનાવે છે */
-    box-shadow: none; /* કોઈ box shadow દૂર કરે છે */
-    border-radius: 0; /* border radius દૂર કરે છે */
+    background-color: transparent; 
+    box-shadow: none; 
+    border-radius: 0; 
 }
 
 .hero-section h1 {
@@ -22,47 +20,46 @@
 
 .tools-grid {
     display: grid;
-    /* auto-fit અને minmax નો ઉપયોગ કરીને કૉલમની સંખ્યાને સ્ક્રીન સાઈઝના આધારે ગતિશીલ રીતે ગોઠવો */
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* વધુ ટૂલ્સ માટે minmax ગોઠવેલ છે */
-    gap: 25px; /* ટૂલ કાર્ડ્સ વચ્ચેની જગ્યા */
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+    gap: 25px; 
     padding: 20px 0;
 }
 
 .tool-card {
-    background-color: #fcfcfc; /* દરેક કાર્ડ માટે સફેદ બેકગ્રાઉન્ડ */
+    background-color: #fcfcfc; 
     padding: 20px;
-    border-radius: 10px; /* ગોળ કિનારીઓ */
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); /* હળવો પડછાયો */
+    border-radius: 10px; 
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); 
     text-align: center;
-    text-decoration: none; /* લિંક્સમાંથી અન્ડરલાઇન દૂર કરો */
-    color: #333; /* કાર્ડ્સ માટે ડિફોલ્ટ ટેક્સ્ટ કલર */
-    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; /* હોવર ઇફેક્ટ માટે સંક્રમણ */
+    text-decoration: none; 
+    color: #333; 
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; 
     display: flex;
     flex-direction: column;
-    justify-content: space-between; /* કન્ટેન્ટને સમાનરૂપે વિતરિત કરો */
+    justify-content: space-between; 
 }
 
 .tool-card:hover {
-    transform: translateY(-5px); /* હોવર પર લિફ્ટ ઇફેક્ટ */
-    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15); /* હોવર પર વધુ પ્રખ્યાત પડછાયો */
+    transform: translateY(-5px); 
+    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15); 
 }
 
 .tool-icon {
-    width: 95px; /* આઇકન કન્ટેનર માટે વિશિષ્ટ પહોળાઈ */
-    height: 95px; /* આઇકન કન્ટેનર માટે વિશિષ્ટ ઊંચાઈ */
-    background-color: #E7E4D3; /* આઇકન માટે આછો બ્રાઉન બેકગ્રાઉન્ડ */
-    border-radius: 50%; /* ગોળ આકાર */
+    width: 95px;
+    height: 95px; 
+    background-color: #E7E4D3;
+    border-radius: 50%;
     display: flex;
-    justify-content: center; /* આઇકનને આડા કેન્દ્રિત કરો */
-    align-items: center; /* આઇકનને ઊભા કેન્દ્રિત કરો */
-    margin: 0 auto 15px auto; /* આઇકનને કેન્દ્રિત કરો અને નીચે માર્જિન ઉમેરો */
-    box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.05); /* હળવો આંતરિક પડછાયો */
+    justify-content: center; 
+    align-items: center; 
+    margin: 0 auto 15px auto; 
+    box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.05); 
 }
 
 .tool-icon img {
-    width: 86px; /* આઇકન ઇમેજની પહોળાઈ */
-    height: 86px; /* આઇકન ઇમેજની ઊંચાઈ */
-    object-fit: contain; /* ખાતરી કરો કે ઇમેજ તેના કન્ટેનરની અંદર ફિટ થાય છે */
+    width: 86px; 
+    height: 86px; 
+    object-fit: contain; 
 }
 
 .tool-card h2 {
@@ -77,18 +74,18 @@
     line-height: 1.5;
 }
 
-/* હેડર ક્વોટ સ્ટાઇલિંગ */
+
 .header-quote {
-    flex-grow: 1; /* ક્વોટને ઉપલબ્ધ જગ્યા લેવા દે છે */
+    flex-grow: 1;
     text-align: center;
-    color: #fff; /* ક્વોટ માટે સફેદ ટેક્સ્ટ */
+    color: #fff; 
     font-size: 1.1em;
     font-style: italic;
-    max-width: 600px; /* વધુ સારી વાંચવા યોગ્યતા માટે પહોળાઈ મર્યાદિત કરો */
-    margin: 0 auto; /* ક્વોટને કેન્દ્રિત કરો */
+    max-width: 600px; 
+    margin: 0 auto; 
 }
 
-/* home.css માટે Responsive adjustments */
+
 @media (max-width: 768px) {
     .hero-section h1 {
         font-size: 2.2em;
@@ -99,8 +96,8 @@
     }
 
     .tools-grid {
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); /* નાની સ્ક્રીન પર નાના કાર્ડ્સ */
-        gap: 15px; /* નાની સ્ક્રીન પર ગેપ ઘટાડો */
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); 
+        gap: 15px; 
     }
 
     .tool-card {
@@ -108,13 +105,13 @@
     }
 
     .tool-icon {
-        width: 80px; /* મોબાઇલ પર સહેજ નાના આઇકન કન્ટેનર */
+        width: 80px; 
         height: 80px;
         margin-bottom: 10px;
     }
 
     .tool-icon img {
-        width: 70px; /* મોબાઇલ પર કન્ટેનરના પ્રમાણમાં ઇમેજ સાઈઝ */
+        width: 70px; 
         height: 70px;
     }
 
@@ -129,7 +126,7 @@
 
 @media (max-width: 480px) {
     .tools-grid {
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); /* ખૂબ નાના ફોન માટે પણ નાના */
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); 
         gap: 10px;
     }
     .tool-icon {
