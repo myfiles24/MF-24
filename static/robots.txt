@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /private/
+Allow: /
+
+User-agent: meta-externalagent
+Disallow: /
+
+Sitemap: https://www.myfiles24.com/sitemap.xml
