@@ -98,15 +98,45 @@ def compress_image_tool():
         input_quality = int(request.form.get("quality_slider", 75))
         input_quality = max(1, min(input_quality, 100))
 
-        # Invert: 1% = original, 100% = max compression
+        # Invert quality: 1% = original, 100% = max compression
         quality = 100 - input_quality + 1
 
         if image:
+            # Detect file extension
+            ext = image.filename.rsplit('.', 1)[-1].lower()
+            allowed = ['jpg', 'jpeg', 'png', 'webp']
+
+            if ext not in allowed:
+                flash("Only JPG, JPEG, PNG, and WEBP formats are supported.", "danger")
+                return redirect(request.url)
+
+            # Set format and extension
+            format_map = {
+                'jpg': 'JPEG',
+                'jpeg': 'JPEG',
+                'png': 'PNG',
+                'webp': 'WEBP'
+            }
+            image_format = format_map[ext]
+            filename = f"MyFiles24_compressed.{ext}"
+
             temp_dir = tempfile.mkdtemp()
-            filepath = os.path.join(temp_dir, "MyFiles24_compressed.jpg")
+            filepath = os.path.join(temp_dir, filename)
             progress_data[session_id] = 40
+
             img = Image.open(image)
-            img.convert("RGB").save(filepath, "JPEG", quality=quality)
+
+            # Convert to RGB if needed
+            if ext in ['jpg', 'jpeg', 'webp']:
+                img = img.convert("RGB")
+
+            # Save with compression
+            if ext == 'png':
+                compress_level = int((100 - quality) / 10)  # PNG uses 0 (no compression) to 9 (max)
+                img.save(filepath, format=image_format, optimize=True, compress_level=compress_level)
+            else:
+                img.save(filepath, format=image_format, quality=quality)
+
             progress_data[session_id] = 100
 
             @after_this_request
@@ -115,6 +145,7 @@ def compress_image_tool():
                 return response
 
             return send_file(filepath, as_attachment=True)
+
         flash("No image uploaded", "danger")
     return render_template("compress_image_tool.html")
 
