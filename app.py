@@ -8,7 +8,7 @@ from flask import Flask, render_template, request, send_file, url_for, flash, re
 from flask_compress import Compress
 from flask_minify import Minify
 from werkzeug.utils import secure_filename
-from PIL import Image, ImageDraw, Image, PngImagePlugin
+from PIL import Image, ImageDraw
 from pillow_heif import register_heif_opener
 register_heif_opener()
 from pdf2docx import Converter
@@ -94,77 +94,59 @@ def compress_image_tool():
     session_id = session.get('id')
     if request.method == "POST":
         progress_data[session_id] = 10
-        images = request.files.getlist("image_file")
+        image = request.files.get("image_file")
         input_quality = int(request.form.get("quality_slider", 75))
         input_quality = max(1, min(input_quality, 100))
+
+        # Invert quality: 1% = original, 100% = max compression
         quality = 100 - input_quality + 1
 
-        if not images or not any(f.filename for f in images):
-            flash("No image uploaded", "danger")
-            return redirect(request.url)
+        if image:
+            # Detect file extension
+            ext = image.filename.rsplit('.', 1)[-1].lower()
+            allowed = ['jpg', 'jpeg', 'png', 'webp']
 
-        temp_dir = tempfile.mkdtemp()
-        output_paths = []
+            if ext not in allowed:
+                flash("Only JPG, JPEG, PNG, and WEBP formats are supported.", "danger")
+                return redirect(request.url)
 
-        for idx, image in enumerate(images):
-            try:
-                ext = image.filename.rsplit('.', 1)[-1].lower()
-                allowed = ['jpg', 'jpeg', 'png', 'webp']
-                if ext not in allowed:
-                    continue
+            # Set format and extension
+            format_map = {
+                'jpg': 'JPEG',
+                'jpeg': 'JPEG',
+                'png': 'PNG',
+                'webp': 'WEBP'
+            }
+            image_format = format_map[ext]
+            filename = f"MyFiles24_compressed.{ext}"
 
-                format_map = {
-                    'jpg': 'JPEG',
-                    'jpeg': 'JPEG',
-                    'png': 'PNG',
-                    'webp': 'WEBP'
-                }
-                image_format = format_map[ext]
-                filename = f"MyFiles24_compressed_{idx+1}.{ext}"
-                filepath = os.path.join(temp_dir, filename)
+            temp_dir = tempfile.mkdtemp()
+            filepath = os.path.join(temp_dir, filename)
+            progress_data[session_id] = 40
 
-                img = Image.open(image)
+            img = Image.open(image)
 
-                if ext in ['jpg', 'jpeg', 'webp']:
-                    img = img.convert("RGB")
-                    img.save(
-                        filepath,
-                        format=image_format,
-                        quality=quality,
-                        optimize=True,
-                        progressive=True
-                    )
-                elif ext == 'png':
-                    img = img.convert("P", palette=Image.ADAPTIVE)
-                    meta = Image.PngImagePlugin.PngInfo()
-                    img.save(
-                        filepath,
-                        format="PNG",
-                        optimize=True,
-                        compress_level=9,
-                        pnginfo=meta
-                    )
+            # Convert to RGB if needed
+            if ext in ['jpg', 'jpeg', 'webp']:
+                img = img.convert("RGB")
 
-                output_paths.append(filepath)
-            except Exception as e:
-                flash(f"Error compressing {image.filename}: {str(e)}", "warning")
+            # Save with compression
+            if ext == 'png':
+                compress_level = int((100 - quality) / 10)  # PNG uses 0 (no compression) to 9 (max)
+                img.save(filepath, format=image_format, optimize=True, compress_level=compress_level)
+            else:
+                img.save(filepath, format=image_format, quality=quality)
 
-        progress_data[session_id] = 100
+            progress_data[session_id] = 100
 
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
 
-        if len(output_paths) == 1:
-            return send_file(output_paths[0], as_attachment=True)
+            return send_file(filepath, as_attachment=True)
 
-        zip_path = os.path.join(temp_dir, "MyFiles24_compressed_images.zip")
-        with zipfile.ZipFile(zip_path, "w") as zipf:
-            for f in output_paths:
-                zipf.write(f, arcname=os.path.basename(f))
-        return send_file(zip_path, as_attachment=True)
-
+        flash("No image uploaded", "danger")
     return render_template("compress_image_tool.html")
 
 @app.route("/split-pdf", methods=["GET", "POST"])
@@ -208,15 +190,18 @@ def compress_pdf_tool():
     session_id = session.get("id")
     if request.method == "POST":
         progress_data[session_id] = 10
-        pdf_files = request.files.getlist("pdf_files")
+        pdf_file = request.files.get("pdf_file")
         compress_level = int(request.form.get("quality_slider", 75))
 
-        if not pdf_files or not any(f.filename for f in pdf_files):
-            flash("No PDF files uploaded.", "danger")
+        if not pdf_file:
+            flash("No PDF file uploaded.", "danger")
             return redirect(request.url)
 
         temp_dir = tempfile.mkdtemp()
-        output_files = []
+        filename = secure_filename(pdf_file.filename)
+        input_path = os.path.join(temp_dir, filename)
+        output_path = os.path.join(temp_dir, f"MyFiles24_compressed_{filename}")
+        pdf_file.save(input_path)
 
         if compress_level <= 25:
             preset = "/prepress"
@@ -227,54 +212,46 @@ def compress_pdf_tool():
         else:
             preset = "/screen"
 
-        for pdf_file in pdf_files:
-            filename = secure_filename(pdf_file.filename)
-            input_path = os.path.join(temp_dir, filename)
-            output_path = os.path.join(temp_dir, f"MyFiles24_compressed_{filename}")
-            pdf_file.save(input_path)
+        progress_data[session_id] = 40
 
-            try:
-                subprocess.run([
-                    GHOSTSCRIPT_PATH,
-                    "-sDEVICE=pdfwrite",
-                    "-dCompatibilityLevel=1.4",
-                    f"-dPDFSETTINGS={preset}",
-                    "-dNOPAUSE",
-                    "-dQUIET",
-                    "-dBATCH",
-                    f"-sOutputFile={output_path}",
-                    input_path
-                ], check=True)
+        try:
+            result = subprocess.run([
+                GHOSTSCRIPT_PATH,
+                "-sDEVICE=pdfwrite",
+                "-dCompatibilityLevel=1.4",
+                f"-dPDFSETTINGS={preset}",
+                "-dNOPAUSE",
+                "-dQUIET",
+                "-dBATCH",
+                f"-sOutputFile={output_path}",
+                input_path
+            ], capture_output=True, text=True)
 
-                # ✅ Add MyFiles24 metadata
-                reader = PdfReader(output_path)
-                writer = PdfWriter()
-                for page in reader.pages:
-                    writer.add_page(page)
-                writer.add_metadata({"/Producer": "MyFiles24"})
-                with open(output_path, "wb") as f:
-                    writer.write(f)
+            if result.returncode != 0:
+                print(f"Ghostscript Error: {result.stderr}")
+                raise Exception("Ghostscript compression failed.")
 
-                output_files.append(output_path)
+            # ✅ Add MyFiles24 metadata
+            reader = PdfReader(output_path)
+            writer = PdfWriter()
+            for page in reader.pages:
+                writer.add_page(page)
+            writer.add_metadata({"/Producer": "MyFiles24"})
+            with open(output_path, "wb") as f:
+                writer.write(f)
 
-            except Exception as e:
-                flash(f"Failed to compress {filename}: {str(e)}", "warning")
+            progress_data[session_id] = 100
 
-        progress_data[session_id] = 100
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
 
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
-
-        if len(output_files) == 1:
-            return send_file(output_files[0], as_attachment=True)
-        else:
-            zip_path = os.path.join(temp_dir, "compressed_pdfs.zip")
-            with zipfile.ZipFile(zip_path, 'w') as zipf:
-                for f in output_files:
-                    zipf.write(f, arcname=os.path.basename(f))
-            return send_file(zip_path, as_attachment=True)
+            return send_file(output_path, as_attachment=True, download_name=f"MyFiles24_compressed_{filename}")
+        except Exception as e:
+            print("Compression failed:", traceback.format_exc())
+            flash("Compression failed. Please try again later.", "danger")
+            progress_data[session_id] = 0
 
     return render_template("compress_pdf_tool.html")
 
@@ -283,55 +260,50 @@ def image_to_image_tool():
     session_id = session.get('id')
     if request.method == "POST":
         progress_data[session_id] = 10
-        images = request.files.getlist("image_file")
+        image = request.files.get("image_file")
         output_format = request.form.get("output_format", "png").lower()
 
-        if not images or not any(f.filename for f in images):
-            flash("No image uploaded", "danger")
-            return redirect(request.url)
+        if image:
+            temp_dir = tempfile.mkdtemp()
+            filename = f"MyFiles24_converted.{output_format}"
+            filepath = os.path.join(temp_dir, filename)
 
-        temp_dir = tempfile.mkdtemp()
-        output_paths = []
-        format_map = {
-            "jpg": "JPEG",
-            "jpeg": "JPEG",
-            "png": "PNG",
-            "webp": "WEBP",
-            "gif": "GIF",
-            "heic": "HEIF"
-        }
 
-        for idx, image in enumerate(images):
             try:
-                ext = output_format
-                filename = f"MyFiles24_converted_{idx+1}.{ext}"
-                filepath = os.path.join(temp_dir, filename)
                 img = Image.open(image)
+                progress_data[session_id] = 40
 
-                if ext in ["jpg", "jpeg", "webp", "heic"]:
+                # Convert to RGB if needed
+                if output_format in ["jpg", "jpeg", "webp", "heic"]:
                     img = img.convert("RGB")
 
-                img.save(filepath, format=format_map[ext])
-                output_paths.append(filepath)
+                # Actual saving logic
+                if output_format == "heic":
+                    img.save(filepath, format="HEIF")
+                else:
+                    format_map = {
+                        "jpg": "JPEG",
+                        "jpeg": "JPEG",
+                        "png": "PNG",
+                        "webp": "WEBP",
+                        "gif": "GIF"
+                    }
+                    img.save(filepath, format=format_map[output_format])
+
+                progress_data[session_id] = 100
+
+                @after_this_request
+                def cleanup(response):
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+                    return response
+
+                return send_file(filepath, as_attachment=True)
+
             except Exception as e:
-                flash(f"Error converting image {image.filename}: {str(e)}", "warning")
+                flash(f"Error converting image: {str(e)}", "danger")
+                return redirect(request.url)
 
-        progress_data[session_id] = 100
-
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
-
-        if len(output_paths) == 1:
-            return send_file(output_paths[0], as_attachment=True)
-
-        zip_path = os.path.join(temp_dir, "MyFiles24_converted_images.zip")
-        with zipfile.ZipFile(zip_path, "w") as zipf:
-            for f in output_paths:
-                zipf.write(f, arcname=os.path.basename(f))
-        return send_file(zip_path, as_attachment=True)
-
+        flash("No image uploaded", "danger")
     return render_template("image_to_image_tool.html")
 
 @app.route("/image-to-pdf", methods=["GET", "POST"])
@@ -529,58 +501,42 @@ def pdf_to_word_tool():
     session_id = session.get('id')
     if request.method == "POST":
         progress_data[session_id] = 10
-        pdf_files = request.files.getlist("pdf_file")
+        pdf_file = request.files.get("pdf_file")
+        if pdf_file:
+            temp_dir = tempfile.mkdtemp()
+            pdf_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
+            pdf_file.save(pdf_path)
+            docx_path = os.path.join(temp_dir, "MyFiles24_converted.docx")
+            progress_data[session_id] = 40
 
-        if not pdf_files or not any(f.filename for f in pdf_files):
-            flash("No PDF uploaded", "danger")
-            return redirect(request.url)
+            # Convert PDF to DOCX
+            cv = Converter(pdf_path)
+            cv.convert(docx_path)
+            cv.close()
 
-        temp_dir = tempfile.mkdtemp()
-        output_paths = []
+            # ✅ Remove metadata (safely)
+            doc = Document(docx_path)
+            props = doc.core_properties
+            props.author = ""
+            props.title = "Generated by MyFiles24"
+            props.subject = ""
+            props.keywords = ""
+            props.comments = ""
+            props.last_modified_by = ""
+            props.created = datetime.utcnow()
+            props.modified = datetime.utcnow()
+            doc.save(docx_path)
 
-        for idx, pdf_file in enumerate(pdf_files):
-            try:
-                pdf_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
-                pdf_file.save(pdf_path)
-                docx_path = os.path.join(temp_dir, f"MyFiles24_converted_{idx+1}.docx")
-                progress_data[session_id] = 40
+            progress_data[session_id] = 100
 
-                cv = Converter(pdf_path)
-                cv.convert(docx_path)
-                cv.close()
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
 
-                doc = Document(docx_path)
-                props = doc.core_properties
-                props.author = ""
-                props.title = "Generated by MyFiles24"
-                props.subject = ""
-                props.keywords = ""
-                props.comments = ""
-                props.last_modified_by = ""
-                props.created = datetime.utcnow()
-                props.modified = datetime.utcnow()
-                doc.save(docx_path)
+            return send_file(docx_path, as_attachment=True)
 
-                output_paths.append(docx_path)
-            except Exception as e:
-                flash(f"Failed to convert {pdf_file.filename}: {str(e)}", "warning")
-
-        progress_data[session_id] = 100
-
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
-
-        if len(output_paths) == 1:
-            return send_file(output_paths[0], as_attachment=True)
-
-        zip_path = os.path.join(temp_dir, "MyFiles24_converted_docs.zip")
-        with zipfile.ZipFile(zip_path, "w") as zipf:
-            for f in output_paths:
-                zipf.write(f, arcname=os.path.basename(f))
-        return send_file(zip_path, as_attachment=True)
-
+        flash("No PDF uploaded", "danger")
     return render_template("pdf_to_word_tool.html")
 
 if __name__ == "__main__":
