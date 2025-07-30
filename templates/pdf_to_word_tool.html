@@ -103,7 +103,23 @@
 
   // 📁 Show selected file name
   input.addEventListener("change", () => {
-    chosen.textContent = input.files.length ? input.files[0].name : "No file chosen";
+    chosen.innerHTML = ""; // Clear previous names
+
+    if (input.files.length === 0) {
+      chosen.textContent = "No file chosen";
+      return;
+    }
+
+    const list = document.createElement("ul");
+    list.style.paddingLeft = "16px";
+
+    for (let i = 0; i < input.files.length; i++) {
+      const item = document.createElement("li");
+      item.textContent = input.files[i].name;
+      list.appendChild(item);
+    }
+
+    chosen.appendChild(list);
   });
 
   // 🧲 Drag & drop handling
