@@ -8,7 +8,7 @@ from flask import Flask, render_template, request, send_file, url_for, flash, re
 from flask_compress import Compress
 from flask_minify import Minify
 from werkzeug.utils import secure_filename
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, Image, PngImagePlugin
 from pillow_heif import register_heif_opener
 register_heif_opener()
 from pdf2docx import Converter
@@ -97,20 +97,15 @@ def compress_image_tool():
         image = request.files.get("image_file")
         input_quality = int(request.form.get("quality_slider", 75))
         input_quality = max(1, min(input_quality, 100))
-
-        # Invert quality: 1% = original, 100% = max compression
-        quality = 100 - input_quality + 1
+        quality = 100 - input_quality + 1  # Invert for compression logic
 
         if image:
-            # Detect file extension
             ext = image.filename.rsplit('.', 1)[-1].lower()
             allowed = ['jpg', 'jpeg', 'png', 'webp']
-
             if ext not in allowed:
                 flash("Only JPG, JPEG, PNG, and WEBP formats are supported.", "danger")
                 return redirect(request.url)
 
-            # Set format and extension
             format_map = {
                 'jpg': 'JPEG',
                 'jpeg': 'JPEG',
@@ -126,16 +121,29 @@ def compress_image_tool():
 
             img = Image.open(image)
 
-            # Convert to RGB if needed
             if ext in ['jpg', 'jpeg', 'webp']:
                 img = img.convert("RGB")
+                img.save(
+                    filepath,
+                    format=image_format,
+                    quality=quality,              # compression quality
+                    optimize=True,                # lossless optimization
+                    progressive=True              # better web-optimized output
+                )
+            elif ext == 'png':
+                # Extra: convert to palette-based for better compression
+                img = img.convert("P", palette=Image.ADAPTIVE)
 
-            # Save with compression
-            if ext == 'png':
-                compress_level = int((100 - quality) / 10)  # PNG uses 0 (no compression) to 9 (max)
-                img.save(filepath, format=image_format, optimize=True, compress_level=compress_level)
-            else:
-                img.save(filepath, format=image_format, quality=quality)
+                # Remove metadata and strip chunks
+                meta = PngImagePlugin.PngInfo()
+
+                img.save(
+                    filepath,
+                    format="PNG",
+                    optimize=True,
+                    compress_level=9,
+                    pnginfo=meta
+                )
 
             progress_data[session_id] = 100
 
@@ -148,7 +156,7 @@ def compress_image_tool():
 
         flash("No image uploaded", "danger")
     return render_template("compress_image_tool.html")
-
+    
 @app.route("/split-pdf", methods=["GET", "POST"])
 def split_pdf_tool():
     session_id = session.get('id')
@@ -542,3 +550,4 @@ def pdf_to_word_tool():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     app.run(host='0.0.0.0', port=port)
+
