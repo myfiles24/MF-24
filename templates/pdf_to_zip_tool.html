@@ -115,9 +115,13 @@
     }, 400);
   });
 
-  // 📁 File name display
+   // 📁 File list
   input.addEventListener("change", () => {
-    chosen.textContent = input.files.length ? input.files[0].name : "No file chosen";
+    if (input.files.length > 0) {
+      chosen.textContent = Array.from(input.files).map(f => f.name).join(", ");
+    } else {
+      chosen.textContent = "No files chosen";
+    }
   });
 
   // 🧲 Drag & drop support
