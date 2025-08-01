@@ -334,18 +334,42 @@ def image_to_pdf_tool():
 
         if layout == "a4":
             a4_size = (2480, 3508) if orientation == "portrait" else (3508, 2480)
+
+            margin_side = 10   # very small left/right margin
+            margin_top_bottom = 20  # small top/bottom margin
+
             formatted_images = []
 
             for img in images:
+                img = img.copy().convert("RGB")
+
+                # Calculate max width & height after margins
+                max_width = a4_size[0] - (margin_side * 2)
+                max_height = a4_size[1] - (margin_top_bottom * 2)
+
+                # Always fit by width first for full-page width effect
+                ratio = max_width / img.width
+                new_width = max_width
+                new_height = int(img.height * ratio)
+
+                # If height exceeds available space, adjust proportionally
+                if new_height > max_height:
+                    ratio = max_height / img.height
+                    new_height = max_height
+                    new_width = int(img.width * ratio)
+
+                # Resize image
+                img = img.resize((new_width, new_height), Image.LANCZOS)
+
+                # Create white A4 background and paste image centered
                 bg = Image.new("RGB", a4_size, "white")
-                img = img.copy()
-                max_width = a4_size[0] - 80
-                max_height = a4_size[1] - 80
-                img.thumbnail((max_width, max_height), Image.LANCZOS)
-                offset = ((a4_size[0] - img.width) // 2, (a4_size[1] - img.height) // 2)
-                bg.paste(img, offset)
+                x_offset = (a4_size[0] - new_width) // 2
+                y_offset = (a4_size[1] - new_height) // 2
+                bg.paste(img, (x_offset, y_offset))
+
                 formatted_images.append(bg)
 
+            # Save all to PDF
             formatted_images[0].save(
                 pdf_path,
                 save_all=True,
@@ -354,15 +378,7 @@ def image_to_pdf_tool():
                 quality=100,
                 subsampling=0
             )
-        else:
-            images[0].save(
-                pdf_path,
-                save_all=True,
-                append_images=images[1:],
-                resolution=300.0,
-                quality=100,
-                subsampling=0
-            )
+
 
         # ✅ Add metadata after saving PDF
         final_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
@@ -384,7 +400,6 @@ def image_to_pdf_tool():
         return send_file(final_path, as_attachment=True)
 
     return render_template("image_to_pdf_tool.html")
-
 
 @app.route("/merge-pdf", methods=["GET", "POST"])
 def merge_pdf_tool():
@@ -550,4 +565,5 @@ def pdf_to_word_tool():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     app.run(host='0.0.0.0', port=port)
+
 
