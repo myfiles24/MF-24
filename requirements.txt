@@ -8,3 +8,5 @@ PyMuPDF
 pdf2docx
 ghostscript
 gunicorn
+LibreOffice
+render.yaml
