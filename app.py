@@ -533,24 +533,38 @@ def pdf_to_word_tool():
             output_path = os.path.join(temp_dir, "MyFiles24_converted.docx")
             progress_data[session_id] = 40
 
+            # Try to locate LibreOffice in common locations
+            possible_paths = [
+                shutil.which("soffice"),
+                shutil.which("libreoffice"),
+                "/usr/bin/soffice",
+                "/usr/lib/libreoffice/program/soffice"
+            ]
+            libreoffice_path = next((p for p in possible_paths if p and os.path.exists(p)), None)
+
             try:
-                # ✅ Convert PDF to DOCX using LibreOffice
-                subprocess.run([
-                    "soffice",
-                    "--headless",
-                    "--convert-to", "docx",
-                    pdf_path,
-                    "--outdir", temp_dir
-                ], check=True)
+                if libreoffice_path:
+                    # ✅ Convert PDF to DOCX using LibreOffice
+                    subprocess.run([
+                        libreoffice_path,
+                        "--headless",
+                        "--convert-to", "docx",
+                        pdf_path,
+                        "--outdir", temp_dir
+                    ], check=True)
 
-                # LibreOffice names output same as PDF but with .docx
-                converted_file = os.path.join(
-                    temp_dir,
-                    os.path.splitext(os.path.basename(pdf_path))[0] + ".docx"
-                )
+                    converted_file = os.path.join(
+                        temp_dir,
+                        os.path.splitext(os.path.basename(pdf_path))[0] + ".docx"
+                    )
+                    os.rename(converted_file, output_path)
 
-                # Rename to our standard filename
-                os.rename(converted_file, output_path)
+                else:
+                    # ⚠️ Fallback to pdf2docx if LibreOffice not available
+                    from pdf2docx import Converter
+                    cv = Converter(pdf_path)
+                    cv.convert(output_path)
+                    cv.close()
 
                 progress_data[session_id] = 100
 
@@ -561,7 +575,7 @@ def pdf_to_word_tool():
 
                 return send_file(output_path, as_attachment=True)
 
-            except subprocess.CalledProcessError as e:
+            except Exception as e:
                 flash(f"Conversion failed: {str(e)}", "danger")
                 progress_data[session_id] = 0
                 return redirect(request.url)
@@ -573,3 +587,4 @@ def pdf_to_word_tool():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     app.run(host='0.0.0.0', port=port)
+
