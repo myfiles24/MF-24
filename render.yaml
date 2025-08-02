@@ -1,8 +1,9 @@
 services:
   - type: web
-    name: myfiles24
+    name: MF-24
     env: python
-    buildCommand: |
-      apt-get update && apt-get install -y libreoffice
-      pip install -r requirements.txt
+    buildpacks:
+      - url: https://github.com/myfiles24/render-libreoffice-buildpack.git
+      - url: https://github.com/render-oss/render-buildpack-python.git
+    buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
