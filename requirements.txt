@@ -8,4 +8,3 @@ PyMuPDF
 pdf2docx
 ghostscript
 gunicorn
-render.yaml
