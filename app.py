@@ -320,97 +320,88 @@ def image_to_pdf_tool():
     if request.method == "POST":
         progress_data[session_id] = 10
         files = request.files.getlist("image_files")
-        layout = request.form.get("layout", "fit")  # 'fit' or 'a4'
-        orientation = request.form.get("orientation", "portrait")  # 'portrait' or 'landscape'
+        layout = request.form.get("layout", "fit")
+        orientation = request.form.get("orientation", "portrait")
 
         if not files or not any(f.filename for f in files):
             flash("No image files uploaded", "danger")
             return redirect(request.url)
 
-        images = []
-        for f in files:
-            if not f.filename:
-                continue
-            try:
-                img = Image.open(f).convert("RGB")
-                images.append(img)
-            except Exception as e:
-                print(f"Skipping invalid file {f.filename}: {e}")
-
-        if not images:
-            flash("No valid image files to process.", "danger")
-            return redirect(request.url)
-
         temp_dir = tempfile.mkdtemp()
         pdf_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
-        progress_data[session_id] = 40
+        a4_size = (2480, 3508) if orientation == "portrait" else (3508, 2480)
 
-        if layout == "a4":
-            a4_size = (2480, 3508) if orientation == "portrait" else (3508, 2480)
-            margin_side = 10
-            margin_top_bottom = 20
-            formatted_images = []
+        margin_side = 10
+        margin_top_bottom = 20
+        first_image = None
+        append_images = []
 
-            for img in images:
-                img = img.copy().convert("RGB")
+        try:
+            for idx, f in enumerate(files):
+                if not f.filename:
+                    continue
 
-                max_width = a4_size[0] - (margin_side * 2)
-                max_height = a4_size[1] - (margin_top_bottom * 2)
+                try:
+                    img = Image.open(f).convert("RGB")
 
-                ratio = max_width / img.width
-                new_width = max_width
-                new_height = int(img.height * ratio)
+                    if layout == "a4":
+                        max_width = a4_size[0] - (margin_side * 2)
+                        max_height = a4_size[1] - (margin_top_bottom * 2)
 
-                if new_height > max_height:
-                    ratio = max_height / img.height
-                    new_height = max_height
-                    new_width = int(img.width * ratio)
+                        ratio = min(max_width / img.width, max_height / img.height)
+                        new_size = (int(img.width * ratio), int(img.height * ratio))
+                        img = img.resize(new_size, Image.LANCZOS)
 
-                img = img.resize((new_width, new_height), Image.LANCZOS)
+                        bg = Image.new("RGB", a4_size, "white")
+                        x_offset = (a4_size[0] - new_size[0]) // 2
+                        y_offset = (a4_size[1] - new_size[1]) // 2
+                        bg.paste(img, (x_offset, y_offset))
+                        img = bg
 
-                bg = Image.new("RGB", a4_size, "white")
-                x_offset = (a4_size[0] - new_width) // 2
-                y_offset = (a4_size[1] - new_height) // 2
-                bg.paste(img, (x_offset, y_offset))
-                formatted_images.append(bg)
+                    if first_image is None:
+                        first_image = img
+                    else:
+                        append_images.append(img)
 
-            formatted_images[0].save(
-                pdf_path,
-                save_all=True,
-                append_images=formatted_images[1:],
-                resolution=300.0,
-                quality=100,
-                subsampling=0
-            )
-        else:
-            # Normal fit mode
-            images[0].save(
-                pdf_path,
-                save_all=True,
-                append_images=images[1:],
-                resolution=300.0,
-                quality=100,
-                subsampling=0
-            )
+                    # Free memory after each step
+                    f.close()
 
-        # ✅ Add metadata after saving PDF
-        final_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
-        reader = PdfReader(pdf_path)
-        writer = PdfWriter()
-        for page in reader.pages:
-            writer.add_page(page)
-        writer.add_metadata({"/Producer": "MyFiles24"})
-        with open(final_path, "wb") as f:
-            writer.write(f)
+                except Exception as e:
+                    print(f"Skipping invalid file {f.filename}: {e}")
 
-        progress_data[session_id] = 100
+                progress_data[session_id] = int(40 + (idx / len(files)) * 50)
 
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
+            if first_image:
+                first_image.save(
+                    pdf_path,
+                    save_all=True,
+                    append_images=append_images,
+                    resolution=225.0,
+                    quality=90
+                )
 
-        return send_file(final_path, as_attachment=True)
+            # ✅ Add metadata
+            final_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
+            reader = PdfReader(pdf_path)
+            writer = PdfWriter()
+            for page in reader.pages:
+                writer.add_page(page)
+            writer.add_metadata({"/Producer": "MyFiles24"})
+            with open(final_path, "wb") as f:
+                writer.write(f)
+
+            progress_data[session_id] = 100
+
+            @after_this_request
+            def cleanup(response):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
+            return send_file(final_path, as_attachment=True)
+
+        except Exception as e:
+            flash(f"Error creating PDF: {str(e)}", "danger")
+            return redirect(request.url)
 
     return render_template("image_to_pdf_tool.html")
 
@@ -600,4 +591,5 @@ def pdf_to_word_tool():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     app.run(host='0.0.0.0', port=port)
+
 
