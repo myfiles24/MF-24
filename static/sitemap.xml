@@ -2,62 +2,62 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 
     <url>
-        <loc>https://myfiles24.com/</loc>
+        <loc>https://mf-24.onrender.com</loc>
         <changefreq>weekly</changefreq>
         <priority>1.0</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/privacy</loc>
+        <loc>https://mf-24.onrender.com/privacy</loc>
         <changefreq>yearly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/terms</loc>
+        <loc>https://mf-24.onrender.com/terms</loc>
         <changefreq>yearly</changefreq>
         <priority>0.5</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/compress-image</loc>
+        <loc>https://mf-24.onrender.com/compress-image</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/compress-pdf</loc>
+        <loc>https://mf-24.onrender.com/compress-pdf</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/split-pdf</loc>
+        <loc>https://mf-24.onrender.com/split-pdf</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/merge-pdf</loc>
+        <loc>https://mf-24.onrender.com/merge-pdf</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/pdf-to-zip</loc>
+        <loc>https://mf-24.onrender.com/pdf-to-zip</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/pdf-to-images</loc>
+        <loc>https://mf-24.onrender.com/pdf-to-images</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/pdf-to-word</loc>
+        <loc>https://mf-24.onrender.com/pdf-to-word</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/image-to-image</loc>
+        <loc>https://mf-24.onrender.com/image-to-image</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://myfiles24.com/image-to-pdf</loc>
+        <loc>https://mf-24.onrender.com/image-to-pdf</loc>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
