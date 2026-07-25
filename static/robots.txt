@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://myfiles24.com/sitemap.xml
+Sitemap: https://mf-24.onrender.com/sitemap.xml
