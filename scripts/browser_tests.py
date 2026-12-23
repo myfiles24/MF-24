@@ -159,6 +159,94 @@ def check(page, width):
     print(f"{width}px passed for all 16 on-device tools")
 
 
+def check_crop_recovery(page):
+    errors = []
+    requests = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": 360, "height": 780})
+    page.goto(ORIGIN + "/crop-image")
+    page.evaluate("document.fonts.ready")
+    page.on("request", lambda req: requests.append(req.url))
+
+    # Shorten the app's deadlines and simulate a decoder that never completes.
+    page.evaluate("""() => {
+        const schedule = window.setTimeout;
+        window.setTimeout = (fn, ms, ...args) =>
+            schedule(fn, ms === 6000 ? 50 : [20000, 30000].includes(ms) ? 500 : ms, ...args);
+        const decode = window.createImageBitmap;
+        window.createImageBitmap = () => {
+            window.createImageBitmap = decode;
+            return new Promise(() => {});
+        };
+    }""")
+    page.set_input_files("#source", picture())
+    page.wait_for_selector("#preview:visible")
+    assert page.inner_text("#dimensions") == "Output · 300 × 200 px"
+    page.fill("#left", "60")
+    page.fill("#top", "40")
+    assert page.input_value("#width") == "240" and page.input_value("#height") == "160"
+    page.fill("#width", "")
+    assert page.is_disabled("#save")
+    assert page.eval_on_selector("#save", "el => getComputedStyle(el).cursor") != "wait"
+    page.fill("#width", "241")
+    page.fill("#height", "2000")
+    page.hover("#save")
+    assert page.is_enabled("#save")
+    assert page.eval_on_selector("#save", "el => getComputedStyle(el).cursor") == "pointer"
+    assert page.input_value("#width") == "240" and page.input_value("#height") == "160"
+    assert "240 × 160" in page.inner_text(".conversion-status")
+    with page.expect_download() as dl:
+        page.click("#save")
+    with Image.open(dl.value.path()) as result:
+        assert result.size == (240, 160)
+
+    # A thrown error, null result or missing callback must allow another attempt.
+    page.evaluate("""() => {
+        const proto = HTMLCanvasElement.prototype;
+        const encode = proto.toBlob;
+        const failures = [() => { throw new Error("failed"); }, cb => cb(null), () => {}];
+        proto.toBlob = function(...args) {
+            return (failures.shift() || encode).apply(this, args);
+        };
+    }""")
+    for _ in range(3):
+        page.click("#save")
+        page.wait_for_selector(".text-danger")
+        assert page.is_enabled("#save") and page.is_enabled("#source")
+        assert page.is_enabled("#reset") and page.is_hidden("#ready")
+    # Simulate a browser suppressing the automatic download.
+    page.evaluate("""() => {
+        document.querySelector("#ready").addEventListener("click", e => e.preventDefault(), {once:true});
+    }""")
+    page.click("#save")
+    with page.expect_download() as dl:
+        page.click("#ready")
+    with Image.open(dl.value.path()) as result:
+        assert result.size == (240, 160)
+        assert result.getpixel((19, 19))[0] == 255 and result.getpixel((20, 20))[0] == 0
+    page.click("#reset")
+    assert page.is_hidden("#ready")
+
+    page.reload()
+    page.evaluate("document.fonts.ready")
+    requests.clear()
+    stream = io.BytesIO()
+    Image.new("RGB", (4000, 3000), "blue").save(stream, format="JPEG")
+    page.set_input_files("#source", dict(name="photo.jpg", mimeType="image/jpeg", buffer=stream.getvalue()))
+    page.wait_for_selector("#preview:visible")
+    assert page.eval_on_selector("canvas", "c => c.width <= 960 && c.height <= 640")
+    page.click("#square")
+    assert page.input_value("#type") == "jpeg"
+    with page.expect_download() as dl:
+        page.click("#save")
+    with Image.open(dl.value.path()) as result:
+        assert result.size == (3000, 3000) and result.format == "JPEG"
+        result.verify()
+    assert not errors, errors
+    assert not requests, requests
+    print("Crop export, retry, manual save and 12 MP photo passed")
+
+
 def check_uploads(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -221,6 +309,7 @@ if __name__ == "__main__":
         context = browser.new_context()
         context.route("**/*", lambda route: route.continue_()
                       if route.request.url.startswith(ORIGIN + "/") else route.abort())
+        check_crop_recovery(context.new_page())
         check_uploads(context.new_page())
         for width in (360, 1280):
             check(context.new_page(), width)

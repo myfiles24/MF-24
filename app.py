@@ -67,6 +67,9 @@ def response_headers(response):
             "default-src 'self'; connect-src 'none'; form-action 'none'; "
             "object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         )
+        if tool.slug == "crop-image":
+            # Permit a local object URL for the alternate image decoder.
+            response.headers["Content-Security-Policy"] += "; img-src 'self' blob:"
     if request.endpoint == "health" or request.method == "POST":
         response.headers["X-Robots-Tag"] = "noindex"
     if request.method == "POST":

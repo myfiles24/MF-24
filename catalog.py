@@ -52,7 +52,7 @@ TOOLS = [
     Tool("watermark-image", "Watermark Image", "Add a name or credit to your photo.", "Download image",
          "Enter a short credit, choose a position and adjust its opacity.", "#c4a8ff", editor="image"),
     Tool("crop-image", "Crop Image", "Trim a photo to a custom frame.", "Download image",
-         "Adjust the left and top edges and choose a crop size in pixels.", "#ffca86", "image"),
+         "Set the left and top edges, then the width and height. The preview shows the area you’ll keep.", "#ffca86", "image"),
     Tool("rotate-pdf", "Rotate PDF", "Turn individual pages or the entire PDF.", "Rotate pages",
          "Choose which pages to turn and a direction. Other pages keep their orientation.", "#97cdfa", "pdf"),
     Tool("remove-pdf-pages", "Remove PDF Pages", "Leave unwanted pages out of a new PDF.", "Remove pages",

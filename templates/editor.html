@@ -54,6 +54,9 @@
       </div>
       <p class="hint">{{ tool.detail }} Animated images use the first frame.</p>
       <button class="action" id="save" type="button" disabled>{{ tool.button }}{{ icon("arrow",18) }}</button>
+      {% if tool.slug == 'crop-image' %}
+      <a id="ready" hidden download>Save cropped image</a>
+      {% endif %}
       {% endif %}
     </div>
 {% endblock %}
