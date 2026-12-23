@@ -13,7 +13,7 @@ import pymupdf
 from flask import Flask, render_template, request, send_file, send_from_directory
 from flask_compress import Compress
 from flask_minify import Minify
-from pdf2docx import Converter
+from limits import configure, check_rate
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from pypdf import PdfReader, PdfWriter
@@ -28,10 +28,13 @@ if not GHOSTSCRIPT_PATH:
 app = Flask(__name__)
 Compress(app)
 Minify(app=app, html=True, js=True, cssless=True)
-app.config.update(TOOL_NAME="MyFiles24", MAX_FORM_PARTS=105)
+app.config.update(TOOL_NAME="MyFiles24", MAX_FORM_PARTS=105, MAX_CONTENT_LENGTH=41 * 1024 * 1024)
+configure(app)
 
 MIB = 1024 * 1024
-MAX_PIXELS = 40_000_000
+MAX_PIXELS = 24_000_000
+MAX_JOB_PIXELS = 120_000_000
+MAX_OUTPUT = 96 * MIB
 MAX_PAGES = 500
 IMAGE_FORMATS = {
     "jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "webp": "WEBP",
@@ -42,6 +45,22 @@ IMAGE_FORMATS = {
 @app.context_processor
 def inject_globals():
     return {"tool_name": app.config["TOOL_NAME"], "current_year": datetime.now().year}
+
+
+@app.after_request
+def response_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    if request.method == "POST":
+        response.cache_control.no_store = True
+    return response
+
+
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
 
 
 @app.route("/")
@@ -83,11 +102,16 @@ def conversion(field, limit_mb, minimum=1):
     def decorate(convert):
         @wraps(convert)
         def view():
-            if request.method == "GET":
+            if request.method != "POST":
                 return render_template(f"{convert.__name__}.html", limit_mb=limit_mb)
 
+            rejection = check_rate()
+            if rejection:
+                return rejection
             # Allow multipart headers in addition to the advertised combined file limit.
             request.max_content_length = (limit_mb + 1) * MIB
+            if set(request.files) - {field}:
+                return {"error": "Unexpected upload field."}, 400
             files = request.files.getlist(field)
             if len(files) < minimum or any(not f.filename for f in files):
                 return {"error": f"Select at least {minimum} file(s)."}, 400
@@ -101,8 +125,10 @@ def conversion(field, limit_mb, minimum=1):
                 return too_large(None)
 
             try:
-                with tempfile.TemporaryDirectory() as directory:
+                with tempfile.TemporaryDirectory(dir=app.config["JOB_ROOT"], prefix="job-") as directory:
                     output = convert(files, Path(directory))
+                    if output.stat().st_size > MAX_OUTPUT:
+                        raise InvalidUpload("Output exceeds 96 MiB. Convert fewer pages at a time.")
                     # On Linux the open download remains readable after unlink.
                     response = send_file(output, as_attachment=True, conditional=False, etag=False)
                     response.cache_control.no_store = True
@@ -132,11 +158,13 @@ def quality():
     return value
 
 
-def open_image(upload):
+def open_image(upload, expected=None):
     try:
-        with Image.open(upload.stream) as source:
+        with Image.open(upload.stream, formats=("PNG", "JPEG", "GIF", "WEBP", "HEIF", "BMP", "TIFF", "AVIF")) as source:
+            if expected and expected != source.format:
+                raise InvalidUpload("Image content does not match its filename.")
             if source.width * source.height > MAX_PIXELS:
-                raise InvalidUpload("Image exceeds 40 megapixels.")
+                raise InvalidUpload("Image exceeds 24 megapixels.")
             return ImageOps.exif_transpose(source)
     except (OSError, ValueError, SyntaxError) as exc:
         raise InvalidUpload("Unreadable image. Check all selected files.") from exc
@@ -156,7 +184,10 @@ def read_pdf(upload):
     if stream.read(5) != b"%PDF-":
         raise InvalidUpload("Select a valid PDF file.")
     stream.seek(0)
-    reader = PdfReader(stream)
+    try:
+        reader = PdfReader(stream)
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise InvalidUpload("Cannot read the PDF structure.") from exc
     if reader.is_encrypted:
         raise InvalidUpload("Remove password protection before uploading.")
     if not 1 <= len(reader.pages) <= MAX_PAGES:
@@ -180,7 +211,7 @@ def compress_image_tool(files, directory):
     if ext not in ("jpg", "jpeg", "png", "webp"):
         raise InvalidUpload("Select a JPG, JPEG, PNG or WebP file.")
     output = directory / f"MyFiles24_compressed.{ext}"
-    with open_image(files[0]) as image:
+    with open_image(files[0], IMAGE_FORMATS[ext]) as image:
         if ext == "png":
             colors = 256 - round((level - 1) * 224 / 99)
             image.convert("RGBA").quantize(colors).save(output, optimize=True)
@@ -213,9 +244,13 @@ def image_to_pdf_tool(files, directory):
     if layout not in ("a4", "fit") or orientation not in ("portrait", "landscape"):
         raise InvalidUpload("Invalid page layout or orientation.")
     output = directory / "MyFiles24_output.pdf"
+    pixels = 0
     with pymupdf.open() as doc:
         for upload in files:
             with open_image(upload) as image:
+                pixels += image.width * image.height
+                if pixels > MAX_JOB_PIXELS:
+                    raise InvalidUpload("Choose fewer images. The combined pixel count is too high.")
                 if layout == "a4":
                     width, height = pymupdf.paper_size("a4")
                     if orientation == "landscape":
@@ -277,6 +312,8 @@ def split_pdf_tool(files, directory):
             writer.add_metadata({"/Producer": "MyFiles24"})
             part = io.BytesIO()
             writer.write(part)
+            if archive.fp.tell() + part.tell() > MAX_OUTPUT:
+                raise InvalidUpload("Split archive exceeds 96 MiB. Select a smaller PDF.")
             archive.writestr(f"MyFiles24_page_{index}.pdf", part.getvalue())
     return output
 
@@ -310,11 +347,19 @@ def pdf_to_images_tool(files, directory):
     source = save_pdf(files[0], directory)
     output = directory / "MyFiles24_pdf_images.zip"
     with pymupdf.open(source) as doc, zipfile.ZipFile(output, "w") as archive:
+        pixels = 0
         for index, page in enumerate(doc, 1):
-            if page.rect.width * page.rect.height * 4 > MAX_PIXELS:
+            area = (page.rect * pymupdf.Matrix(2, 2)).irect
+            pixels += area.width * area.height
+            if pixels > MAX_JOB_PIXELS or area.width * area.height > MAX_PIXELS:
                 raise InvalidUpload("PDF page exceeds the rendering size limit.")
             pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
-            archive.writestr(f"MyFiles24_page_{index}.{ext}", pix.tobytes(ext))
+            data = pix.tobytes(ext)
+            del pix
+            if archive.fp.tell() + len(data) > MAX_OUTPUT:
+                raise InvalidUpload("Image archive exceeds 96 MiB. Select a smaller PDF.")
+            archive.writestr(f"MyFiles24_page_{index}.{ext}", data)
+            del data
     return output
 
 
@@ -323,6 +368,8 @@ def pdf_to_images_tool(files, directory):
 def pdf_to_word_tool(files, directory):
     source = save_pdf(files[0], directory)
     output = directory / "MyFiles24_converted.docx"
+    from pdf2docx import Converter
+
     # Generic LibreOffice conversion can interpret PDF bytes as plain text.
     with closing(Converter(str(source))) as converter:
         converter.convert(str(output), ignore_page_error=False)

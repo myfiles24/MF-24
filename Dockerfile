@@ -7,11 +7,11 @@ COPY requirements.txt .
 RUN --mount=type=secret,id=pip_ca \
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi; \
     pip install --no-cache-dir -r requirements.txt && pip check
-COPY app.py .
+COPY app.py limits.py ./
 COPY templates/ templates/
 COPY static/ static/
 RUN chmod -R a+rX /app
-ENV PORT=8080 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+ENV OMP_THREAD_LIMIT=1 OPENBLAS_NUM_THREADS=1 PORT=8080 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
 USER 65534:65534
 EXPOSE 8080
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:$PORT --timeout 120 app:app"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:$PORT --worker-class sync --timeout 120 --max-requests 200 --max-requests-jitter 20 app:app"]

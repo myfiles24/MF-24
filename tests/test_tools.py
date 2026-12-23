@@ -29,6 +29,11 @@ def image():
 
 class ConversionTests(unittest.TestCase):
     def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        config = patch.dict(app.config, JOB_ROOT=Path(work.name))
+        config.start()
+        self.addCleanup(config.stop)
         self.client = app.test_client()
 
     def download(self, path, **data):
@@ -120,7 +125,7 @@ class ConversionTests(unittest.TestCase):
             with patch("app.subprocess.run", side_effect=subprocess.TimeoutExpired("gs", 30)):
                 with self.client.post("/compress-pdf", data={"pdf_file": upload}) as response:
                     self.assertEqual(response.status_code, 504)
-            self.assertEqual(list(Path(root).iterdir()), [])
+            self.assertEqual(list(app.config["JOB_ROOT"].glob("job-*")), [])
 
     def test_output_formats(self):
         for ext, fmt in [("heic", "HEIF"), ("webp", "WEBP"), ("gif", "GIF"), ("png", "PNG")]:
@@ -140,3 +145,39 @@ class ConversionTests(unittest.TestCase):
             self.assertEqual(archive.namelist(), ["document.pdf"])
             with pymupdf.open(stream=archive.read("document.pdf")) as doc:
                 self.assertIn("MyFiles24", doc[0].get_text())
+
+    def test_rate_limits(self):
+        with patch.dict(app.config, CONVERSIONS_PER_MINUTE=1):
+            with patch("limits.time.time", return_value=5000):
+                self.download("/image-to-image", image_file=image())
+                response = app.test_client().post("/merge-pdf", headers={"X-Forwarded-For": "192.0.2.1"})
+                self.assertEqual(response.status_code, 429)
+                self.assertEqual(response.headers["Retry-After"], "60")
+                self.assertEqual(self.client.get("/healthz").status_code, 200)
+                self.assertEqual(self.client.head("/merge-pdf").status_code, 200)
+            with patch("limits.time.time", return_value=5061):
+                self.download("/image-to-image", image_file=image())
+
+    def test_limits_and_cleanup(self):
+        import os
+        stale = app.config["JOB_ROOT"] / "job-interrupted"
+        stale.mkdir()
+        (stale / "sample").touch()
+        os.utime(stale, (1, 1))
+        with patch("app.MAX_JOB_PIXELS", 600):
+            result = self.client.post("/image-to-pdf", data={"image_files": [image(), image()]})
+            self.assertEqual(result.status_code, 400)
+        self.assertFalse(list(app.config["JOB_ROOT"].glob("job-*")))
+        with patch("app.MAX_OUTPUT", 10):
+            result = self.client.post("/pdf-to-images", data={"pdf_file": pdf()})
+            self.assertEqual(result.status_code, 400)
+        self.assertFalse(list(app.config["JOB_ROOT"].glob("job-*")))
+
+    def test_upload_validation(self):
+        data, _ = image()
+        result = self.client.post("/compress-image", data={"image_file": (data, "wrong.jpg")})
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("no-store", result.headers["Cache-Control"])
+        self.assertEqual(result.headers["X-Content-Type-Options"], "nosniff")
+        result = self.client.post("/image-to-image", data={"image_file": image(), "extra": pdf()})
+        self.assertEqual(result.status_code, 400)
