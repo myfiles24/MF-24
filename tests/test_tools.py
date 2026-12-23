@@ -27,7 +27,7 @@ def image():
     return data, "red.png"
 
 
-class ConversionTests(unittest.TestCase):
+class ConversionCase(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
@@ -42,6 +42,8 @@ class ConversionTests(unittest.TestCase):
             self.assertIn("attachment", response.headers["Content-Disposition"])
             return io.BytesIO(response.data)
 
+
+class ConversionTests(ConversionCase):
     def test_pages(self):
         paths = [rule.rule for rule in app.url_map.iter_rules() if "POST" in rule.methods]
         self.assertEqual(len(paths), 9)

@@ -4,7 +4,6 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-from contextlib import closing
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
@@ -368,11 +367,11 @@ def pdf_to_images_tool(files, directory):
 def pdf_to_word_tool(files, directory):
     source = save_pdf(files[0], directory)
     output = directory / "MyFiles24_converted.docx"
-    from pdf2docx import Converter
-
-    # Generic LibreOffice conversion can interpret PDF bytes as plain text.
-    with closing(Converter(str(source))) as converter:
-        converter.convert(str(output), ignore_page_error=False)
+    from word import convert_word, WordInputError
+    try:
+        convert_word(source, output, request.form.get("mode", "auto"))
+    except WordInputError as exc:
+        raise InvalidUpload(str(exc)) from exc
     return output
 
 

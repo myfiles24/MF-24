@@ -4,3 +4,4 @@
 !static/
 !templates/
 !limits.py
+!word.py
