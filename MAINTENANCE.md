@@ -16,16 +16,36 @@ dashboard runtime. A newly pushed Blueprint does not guarantee a runtime switch.
   absent. Scans require Tesseract. Use Docker for full feature parity.
 - Run `python scripts/verify_release.py` from the checked-out release to compare
   public routes and assets. The script makes read-only requests.
-- Verify HTTP 200 at /healthz, the new home page and all nine server forms and the three on-device editors. Test
+- Verify HTTP 200 at /healthz, the home page, nine server forms and
+  16 on-device tools. Test
   downloads using synthetic data, including a document with real text and a
   scan. Test a failed upload followed by a successful one. If the release
   fails, use the last healthy Render deploy and inspect the build logs before
   deploying again.
 - SITE_URL controls canonical URLs, the sitemap and social metadata. Keep the
   default unless the production domain moves. Check /robots.txt and /sitemap.xml
-  after deployment. The sitemap contains all fifteen public pages. Use the
+  after deployment. The sitemap contains all 28 public pages. Use the
   verified Search Console property to submit the sitemap and inspect coverage.
   Search engines determine crawl timing and indexing.
+
+## Local browser checks
+
+Start the app on 127.0.0.1 port 5103 as described in the README. In a second
+terminal with the project virtual environment active, run
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python scripts/browser_tests.py
+python scripts/verify_release.py --origin http://127.0.0.1:5103
+```
+
+Use CHROMIUM_PATH to specify an existing Chromium executable. The browser
+suite requires NumPy and OpenCV, included with the PDF conversion dependencies.
+It generates test documents, sends them to a loopback server and inspects
+the downloads. It also exercises all local tools at two viewport sizes,
+checks for unexpected requests while processing and decodes a generated QR code.
+Run it against a fresh instance with capacity for nine conversions.
 
 ## Safety and compatibility
 
@@ -59,7 +79,10 @@ dashboard runtime. A newly pushed Blueprint does not guarantee a runtime switch.
 ## Release monitoring
 
 1. Run `python scripts/check_updates.py` weekly. It compares direct pins with
-   [PyPI](https://pypi.org/) without changing the installation. Registry
+   [PyPI](https://pypi.org/) and the two browser libraries with
+   [npm](https://www.npmjs.com/) without changing the installation.
+   Update the [browser release records](static/vendor/README.md) and
+   versions.json together after verifying the npm archives. Registry
    lookup failures produce a nonzero exit code. Review the changelogs before
    accepting version updates. Check transitive dependencies separately with
    `python -m pip list --outdated` in a fresh environment.
@@ -92,3 +115,20 @@ and its working copy, the 96 MiB result limit and a 128 MiB safety margin
 (adjustable with DISK_RESERVE_MIB). Low or unknown space returns HTTP 503
 with Retry-After. This is a per-job check, not a reservation across concurrent
 workers. Keep one synchronous worker until measurements support more.
+
+
+## When to add infrastructure
+
+Review conversion time, HTTP 503 responses, temporary free space, peak worker
+memory and monthly outbound transfer together. A billing dashboard alone
+cannot tell you how much temporary disk is free. Browser-only operations
+avoid storing user files on Render, though page and script downloads still
+consume bandwidth.
+
+If users need resumable uploads or downloads after a restart, consider private
+object storage with short-lived signed URLs and automatic deletion. It adds
+a provider that handles user data and requires a privacy policy review.
+A conversion worker still needs scratch space for tools such as Ghostscript.
+If requests routinely queue or time out, separately evaluate a job queue
+and a worker. Measure the additional storage, bandwidth and compute costs
+before changing the deployment.

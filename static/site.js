@@ -22,6 +22,7 @@ guide.querySelector("a").addEventListener("click", () => guide.close());
 
 const searchInput = document.querySelector(".search input");
 if (searchInput) {
+  const device = document.querySelector("#device-only");
   const filters = document.querySelectorAll("[data-category]");
   const cards = document.querySelectorAll(".tool-card");
   const empty = document.querySelector("#empty");
@@ -32,7 +33,8 @@ if (searchInput) {
     const words = searchInput.value.trim().toLowerCase().split(/\s+/);
     for (const card of cards) {
       const text = (card.textContent + " " + card.pathname.replaceAll("-", " ")).toLowerCase();
-      card.hidden = (category !== "all" && category !== card.dataset.type) ||
+      card.hidden = (device.checked && card.dataset.local !== "true") ||
+        (category !== "all" && category !== card.dataset.type) ||
         !words.every(word => text.includes(word));
       if (!card.hidden) shown++;
     }
@@ -46,9 +48,11 @@ if (searchInput) {
     category = filter.dataset.category;
     updateTools();
   }));
+  device.addEventListener("change", updateTools);
   searchInput.addEventListener("input", updateTools);
   empty.querySelector("button").addEventListener("click", () => {
     searchInput.value = "";
+    device.checked = false;
     category = "all";
     updateTools();
     searchInput.focus();

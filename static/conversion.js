@@ -20,10 +20,47 @@ function showStatus(message, percent, failed = false) {
   bar.textContent = percent == null ? "" : percent + "%";
 }
 
-input.addEventListener("change", () => {
-  chosen.textContent = Array.from(input.files, file => file.name).join(", ") || "No files chosen";
+function renderFiles() {
+  const files = Array.from(input.files);
   if (!button.disabled) showStatus("", 0);
-});
+  if (!input.multiple || !files.length || typeof DataTransfer !== "function") {
+    chosen.textContent = files.map(file => file.name).join(", ") || "No files chosen";
+    return;
+  }
+  const list = document.createElement("ol");
+  files.forEach((file, index) => {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = (index + 1) + ". " + file.name;
+    row.append(name);
+    for (const [label, symbol, offset] of [["Move up", "↑", -1], ["Move down", "↓", 1], ["Remove", "×", 0]]) {
+      const target = index + offset;
+      const control = document.createElement("button");
+      control.type = "button";
+      control.textContent = symbol;
+      control.title = label;
+      control.setAttribute("aria-label", label + " " + file.name);
+      control.disabled = target < 0 || target >= files.length;
+      control.addEventListener("click", () => {
+        if (input.disabled) return;
+        const transfer = new DataTransfer();
+        if (offset) [files[index], files[target]] = [files[target], files[index]];
+        else files.splice(index, 1);
+        for (const item of files) transfer.items.add(item);
+        input.files = transfer.files;
+        renderFiles();
+        const next = chosen.querySelectorAll("li")[Math.min(target, files.length - 1)];
+        const same = next?.querySelector('button[title="' + label + '"]:enabled');
+        (same || next?.querySelector("button:enabled") || input).focus();
+      });
+      row.append(control);
+    }
+    list.append(row);
+  });
+  chosen.replaceChildren(list);
+}
+
+input.addEventListener("change", renderFiles);
 
 dropArea.addEventListener("dragover", event => {
   event.preventDefault();
@@ -79,6 +116,7 @@ form.addEventListener("submit", event => {
   xhr.responseType = "blob";
   xhr.timeout = 180000;
   button.disabled = input.disabled = true;
+  chosen.inert = true;
   showStatus("Uploading…", 0);
   xhr.upload.onprogress = event => {
     if (event.lengthComputable) showStatus("Uploading…", Math.floor(event.loaded * 100 / event.total));
@@ -108,6 +146,6 @@ form.addEventListener("submit", event => {
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     showStatus("Download started.", 100);
   };
-  xhr.onloadend = () => { button.disabled = input.disabled = false; };
+  xhr.onloadend = () => { button.disabled = input.disabled = chosen.inert = false; };
   xhr.send(data);
 });

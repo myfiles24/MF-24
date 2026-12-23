@@ -1,13 +1,5 @@
-{% extends "base.html" %}
-{% set title = tool.name ~ " Online Without Uploading" %}
-{% set description = tool.description ~ " Edit in your browser and save as JPG or PNG. Your file stays on your device." %}
-{% block content %}
-<section class="workspace">
-  <a class="back" href="{{ url_for('home') }}#tools">{{ icon('back',18) }}All tools</a>
-  <div class="intro">{{ document(tool) }}<h1>{{ tool.name }}</h1><p>{{ tool.description }}</p></div>
-  <div class="conversion-form" id="editor" data-tool="{{ tool.slug }}">
-    <p class="local-tag">{{ icon("shield",18) }}On device · No upload</p>
-    <noscript>This editor needs JavaScript to run on your device.</noscript>
+{% extends "local.html" %}
+{% block controls %}
     <label id="drop-area">
       <input id="source" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose an image">
       {{ icon('image',30) }}
@@ -18,12 +10,28 @@
     <div id="preview" hidden>
       <canvas aria-label="Image preview"></canvas>
       <p id="dimensions" aria-live="polite"></p>
-      {% if tool.slug == 'resize-image' %}
+      {% if tool.slug == 'color-picker' %}
+      <div class="row">
+        <span id="swatch"></span><button id="hex" type="button">HEX</button><button id="rgb" type="button">RGB</button>
+      </div>
+      <p class="hint">{{ tool.detail }} Select a value to copy it.</p>
+      {% else %}
+      {% if tool.slug == 'crop-image' %}
+      <div class="options">
+        <label>Left (px)<input type="number" id="left" min="0" value="0" required></label>
+        <label>Top (px)<input type="number" id="top" min="0" value="0" required></label>
+      </div>
+      {% endif %}
+      {% if tool.slug in ('resize-image', 'crop-image') %}
       <div class="options">
         <label>Width (px)<input id="width" type="number" min="1" max="8192" required></label>
         <label>Height (px)<input id="height" type="number" min="1" max="8192" required></label>
       </div>
+      {% if tool.slug == 'resize-image' %}
       <label class="lock"><input id="ratio" type="checkbox" checked> Keep proportions</label>
+      {% else %}
+      <div class="row"><button type="button" id="square">Center square</button><button id="reset" type="button">Full image</button></div>
+      {% endif %}
       {% elif tool.slug == 'rotate-image' %}
       <div class="options">
         <label>Rotation<select id="angle">
@@ -46,9 +54,9 @@
       </div>
       <p class="hint">{{ tool.detail }} Animated images use the first frame.</p>
       <button class="action" id="save" type="button" disabled>{{ tool.button }}{{ icon("arrow",18) }}</button>
+      {% endif %}
     </div>
-    <div class="conversion-status" role="status" aria-live="polite"></div>
-  </div>
-</section>
+{% endblock %}
+{% block scripts %}
 <script src="{{ url_for('static', filename='editor.js') }}" defer></script>
 {% endblock %}

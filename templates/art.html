@@ -9,6 +9,7 @@
 {% elif name == 'moon' %}<path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9.25 9.25 0 1 0 20.8 14Z"/>
 {% elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
 {% elif name == 'grid' %}<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>
+{% elif name == 'text' %}<path d="M4 8V4h16v4m-8-4v16m-4 0h8"/>
 {% elif name == 'pdf' %}<path d="M5 2h9l5 5v15H5zM14 2v6h5M9 13h6M9 17h4"/>
 {% elif name == 'image' %}<rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/>
 {% elif name == 'upload' %}<path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>
@@ -44,6 +45,16 @@
 {% elif key == 'split-pdf' %}
 <path stroke-dasharray="3 4" d="M14 36h37"/>
 <g transform="translate(35 30) rotate(16)"><circle cx="11" cy="13" r="5" fill="white"/><circle cx="19" cy="-2" r="5" fill="white"/><path d="M7 10-9-7M14-1-11 13" stroke-width="3.2"/></g>
+{% elif key == 'qr-code-generator' %}
+<path d="M21 25h8v8h-8zM36 25h8v8h-8zM21 40h8v8h-8zm15 0h4v4h4m-8 4h3m5-9h1" stroke-width="3"/>
+{% elif key == 'crop-image' %}
+<path d="M25 19v23h22M19 25h22v23" stroke-width="3.5"/>
+{% elif key == 'color-picker' %}
+<circle cx="29" cy="32" r="11" fill="#ffd34f"/><circle cx="39" cy="42" r="11" fill="#65e0c5"/><circle cx="25" cy="46" r="9" fill="#979fff"/>
+{% elif tool.local and key not in ['resize-image','rotate-image','watermark-image'] %}
+<path d="M21 24h22m-22 6h17"/>
+<rect x="18" y="36" width="40" height="21" rx="5" fill="white"/>
+<text x="38" y="51" fill="#19223b" stroke="none" text-anchor="middle" font-size="14" font-weight="850">{{ {'rotate-pdf':'90°','remove-pdf-pages':'−1','reorder-pdf':'321','extract-pdf-pages':'1–2','watermark-pdf':'©','image-to-base64':'64','base64-to-image':'IMG','word-counter':'123','text-case':'Aa','json-formatter':'{ }'}[key] }}</text>
 {% elif 'image' in key %}
 <rect x="19" y="23" width="27" height="22" rx="3" fill="#fff"/>
 <circle cx="26" cy="29.5" r="2.4" fill="#ffce58"/>

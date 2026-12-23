@@ -9,6 +9,7 @@
   {% set is_pdf = field.startswith('pdf') %}
   {% set slug = tool.slug %}
   <form class="conversion-form" enctype="multipart/form-data" method="post" data-limit="{{ limit_mb }}" data-minimum="{{ minimum }}">
+    <p class="local-tag remote">{{ icon("upload",18) }}Server upload · Files are sent for processing</p>
     <label id="drop-area">
       <input type="file" name="{{ field }}" aria-label="Choose {{ 'files' if multiple else 'a file' }}" required
         accept="{{ 'application/pdf' if is_pdf else 'image/jpeg,image/png,image/webp' if slug == 'compress-image' else 'image/*,.heic' }}" {% if multiple %}multiple{% endif %}>

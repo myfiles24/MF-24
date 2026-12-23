@@ -1,6 +1,6 @@
 # MyFiles24
 
-Twelve PDF and image tools, including three on-device editors. The app uses Python 3.12, local CSS,
+25 free PDF, image and text tools, including 16 that run on the user’s device. The app uses Python 3.12, local CSS,
 JavaScript, SVG artwork and DM Sans. The companion static-assets repository
 remains available for older clients. The current app does not need the
 LibreOffice buildpack.
@@ -40,11 +40,27 @@ for operational limits, deployment checks and the update process.
 
 ## On-device editing and infrastructure costs
 
-Resize, Rotate and Watermark Image use browser canvas. The editor pages accept
-GET requests only and exclude the third-party analytics scripts. They never
-fall back to a server upload. They support a single JPG, PNG or WebP image
-up to 20 MiB, 16 megapixels and 8192 pixels per side. The result is a new PNG
-or JPEG file. Use the original if you need to preserve metadata or animation.
+Every tool card identifies where processing happens. Enable **On device only**
+to hide tools that require an upload. These pages exclude analytics and block
+network connections from scripts. Local processing still requires a page and
+asset download. The inputs and generated results stay in the browser.
+
+| Processing | Tools | Limits and behavior |
+| --- | --- | --- |
+| On device | Resize, rotate, watermark and crop images, sample colors | JPG, PNG and WebP up to 20 MiB, 16 megapixels and 8192 pixels per side. Canvas exports PNG or JPEG without preserving animation or original metadata. |
+| On device | Rotate, remove, reorder, extract and watermark PDF pages | Up to 20 MiB and 300 pages. Use unsigned, unencrypted PDFs. Forms, bookmarks and links can change. Removing pages does not securely redact data. Watermarks use the built-in Helvetica Bold character set. |
+| On device | Image to Base64 and Base64 to image | Up to 3 MiB of image data. Same pixel limits as above. |
+| On device | QR codes, word count, text case and JSON formatting | QR codes accept up to 1,000 UTF-8 bytes. Text inputs allow 250,000 UTF-16 units. Word count splits on whitespace. JSON formatting preserves key order and number tokens. |
+| Server upload | Merge, split and compress PDF, PDF to Word, images or ZIP, image to PDF, compress and convert images | Review the order and remove unwanted files before submitting multi-file jobs. See the [server limits](MAINTENANCE.md#safety-and-compatibility). |
+
+The [iLovePDF Node SDK](https://www.npmjs.com/package/@ilovepdf/ilovepdf-nodejs)
+illustrates a remote job flow with file transfer, processing and download.
+Our server tools handle each job in a single HTTP request. Our local tools
+use browser APIs and self-hosted libraries such as
+[pdf-lib](https://www.npmjs.com/package/pdf-lib) and
+[qrcode-generator](https://www.npmjs.com/package/qrcode-generator).
+Local tools require no storage service or API key. The two libraries load
+only on pages that use them.
 
 Open [the monthly cost planner](docs/cost-planner.html) in a browser to compare
 estimated costs. This standalone reference is outside the deployment image.

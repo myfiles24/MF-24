@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set title = tool.name ~ " Online Without Uploading" %}
+{% set description = tool.description ~ " Use this free tool in your browser without sending your data to a server." %}
+{% block content %}
+<section class="workspace">
+  <a class="back" href="{{ url_for('home') }}#tools">{{ icon('back',18) }}All tools</a>
+  <div class="intro">{{ document(tool) }}<h1>{{ tool.name }}</h1><p>{{ tool.description }}</p></div>
+  <div class="conversion-form" id="editor" data-tool="{{ tool.slug }}">
+    <p class="local-tag">{{ icon("shield",18) }}On device · No upload</p>
+    <noscript>Enable JavaScript to run this tool in your browser.</noscript>
+    {% block controls %}{% endblock %}
+    <div class="conversion-status" role="status" aria-live="polite"></div>
+  </div>
+</section>
+<script defer src="{{ url_for('static', filename='local.js') }}"></script>
+{% block scripts %}{% endblock %}
+{% endblock %}

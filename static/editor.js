@@ -1,23 +1,16 @@
 "use strict";
 
 // The editor accepts a local file and renders to a canvas. There is no upload fallback.
-const get = id => document.getElementById(id);
 const pick = get("source");
 const preview = get("preview");
 const canvas = preview.querySelector("canvas");
 const save = get("save");
-const statusLine = document.querySelector(".conversion-status");
-const tool = get("editor").dataset.tool;
+const crop = tool === "crop-image";
 const width = get("width");
 const height = get("height");
 let original;
 let generation = 0;
 let busy = false;
-
-function message(text, error = false) {
-  statusLine.textContent = text;
-  statusLine.classList.toggle("text-danger", error);
-}
 
 function validSize(w, h) {
   return Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 &&
@@ -52,7 +45,14 @@ function draw() {
   const swap = Math.abs(angle) === 90;
   const w = width ? width.valueAsNumber : swap ? original.height : original.width;
   const h = height ? height.valueAsNumber : swap ? original.width : original.height;
-  save.disabled = true;
+  if (save) save.disabled = true;
+  const x = crop ? get("left").valueAsNumber : 0;
+  const y = crop ? get("top").valueAsNumber : 0;
+  if (crop && (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 ||
+      x + w > original.width || y + h > original.height)) {
+    message("Keep the crop inside the original image.", true);
+    return;
+  }
   if (!validSize(w, h)) {
     message("Use whole dimensions from 1 to 8192 pixels, up to 16 megapixels.", true);
     return;
@@ -64,7 +64,7 @@ function draw() {
     message("This device could not draw the image. Try a smaller file.", true);
     return;
   }
-  if (get("type").value === "jpeg") {
+  if (get("type")?.value === "jpeg") {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, w, h);
   }
@@ -74,9 +74,15 @@ function draw() {
   ctx.imageSmoothingQuality = "high";
   const dw = swap ? h : w;
   const dh = swap ? w : h;
-  ctx.drawImage(original, -dw / 2, -dh / 2, dw, dh);
+  if (crop) ctx.drawImage(original, x, y, w, h, -w / 2, -h / 2, w, h);
+  else ctx.drawImage(original, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
   get("dimensions").textContent = w + " × " + h + " px";
+  if (tool === "color-picker") {
+    message("");
+    sample(Math.floor(w / 2), Math.floor(h / 2));
+    return;
+  }
   if (tool === "watermark-image" && !watermark(ctx, w, h)) {
     message("Enter your watermark text to enable download.");
     return;
@@ -114,7 +120,8 @@ async function loadFile(file) {
       width.value = image.width;
       height.value = image.height;
     }
-    get("file-chosen").textContent = file.name;
+    if (crop) get("left").value = get("top").value = 0;
+    get("file-chosen").textContent = file.name + " · " + image.width + " × " + image.height;
     preview.hidden = false;
     draw();
   } catch {
@@ -122,25 +129,62 @@ async function loadFile(file) {
   }
 }
 
-pick.addEventListener("change", () => {
-  loadFile(pick.files[0]);
-  pick.value = "";
-});
-const dropZone = get("drop-area");
-dropZone.addEventListener("dragover", event => {
-  event.preventDefault();
-  dropZone.classList.add("hover");
-});
-dropZone.addEventListener("dragleave", () => dropZone.classList.remove("hover"));
-dropZone.addEventListener("drop", event => {
-  event.preventDefault();
-  dropZone.classList.remove("hover");
-  if (event.dataTransfer.files.length !== 1) {
-    message("Drop one image at a time.", true);
-    return;
+chooseFile(loadFile);
+
+if (crop) {
+  get("square").addEventListener("click", () => {
+    const side = Math.min(original.width, original.height);
+    width.value = height.value = side;
+    get("left").value = Math.floor((original.width - side) / 2);
+    get("top").value = Math.floor((original.height - side) / 2);
+    draw();
+  });
+  get("reset").addEventListener("click", () => {
+    width.value = original.width;
+    height.value = original.height;
+    get("left").value = get("top").value = 0;
+    draw();
+  });
+}
+
+let pixelX, pixelY;
+function sample(x, y) {
+  pixelX = Math.max(0, Math.min(canvas.width - 1, x));
+  pixelY = Math.max(0, Math.min(canvas.height - 1, y));
+  const values = Array.from(canvas.getContext("2d").getImageData(pixelX, pixelY, 1, 1).data);
+  const alpha = values.pop();
+  if (alpha !== 255) values.push(alpha);
+  const hex = "#" + values.map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
+  get("hex").textContent = hex;
+  if (alpha !== 255) values[3] = +(alpha / 255).toFixed(3);
+  get("rgb").textContent = (alpha === 255 ? "rgb(" : "rgba(") + values.join(", ") + ")";
+  get("swatch").style.backgroundColor = hex;
+  get("dimensions").textContent = "Pixel (" + pixelX + ", " + pixelY + ") · " + hex;
+}
+
+if (tool === "color-picker") {
+  canvas.tabIndex = 0;
+  canvas.addEventListener("click", event => {
+    const rect = canvas.getBoundingClientRect();
+    sample(Math.floor((event.clientX - rect.left) * canvas.width / rect.width),
+           Math.floor((event.clientY - rect.top) * canvas.height / rect.height));
+  });
+  canvas.addEventListener("keydown", event => {
+    const delta = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0]}[event.key];
+    if (delta) {
+      event.preventDefault();
+      sample(pixelX + delta[0], pixelY + delta[1]);
+    }
+  });
+  for (const id of ["rgb", "hex"]) {
+    get(id).addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(get(id).textContent);
+        message("Copied to clipboard.");
+      } catch { message("Copy this value manually: " + get(id).textContent); }
+    });
   }
-  loadFile(event.dataTransfer.files[0]);
-});
+}
 
 preview.addEventListener("input", event => {
   if (get("ratio")?.checked && original) {
@@ -154,7 +198,7 @@ preview.addEventListener("input", event => {
   draw();
 });
 
-save.addEventListener("click", () => {
+save?.addEventListener("click", () => {
   const format = get("type").value;
   busy = save.disabled = pick.disabled = true;
   const settings = preview.querySelectorAll("input,select");
@@ -166,13 +210,6 @@ save.addEventListener("click", () => {
       message("Could not save this image. Try smaller dimensions.", true);
       return;
     }
-    const link = document.createElement("a");
-    link.download = "MyFiles24-" + tool + (format === "png" ? ".png" : ".jpg");
-    link.href = URL.createObjectURL(blob);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    message("Download started.");
+    download(blob, format === "png" ? "png" : "jpg");
   }, "image/" + format, 0.92);
 });

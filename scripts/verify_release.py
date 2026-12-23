@@ -21,7 +21,7 @@ def verify(origin, canonical):
     if f"Sitemap: {canonical}/sitemap.xml" not in get("/robots.txt").decode():
         raise RuntimeError("Unexpected sitemap location")
     urls = {node.text for node in ElementTree.fromstring(get("/sitemap.xml")).findall(".//{*}loc")}
-    if len(urls) != 15 or canonical + "/" not in urls:
+    if len(urls) != 28 or canonical + "/" not in urls:
         raise RuntimeError("Unexpected sitemap entries")
     for url in sorted(urls):
         if not url.startswith(canonical + "/"):
@@ -34,10 +34,12 @@ def verify(origin, canonical):
             marker in page for marker in ('class="conversion-form"', 'id="editor"')
         ):
             raise RuntimeError(f"Missing form on {path}")
-    for name in ["site.js", "conversion.js", "site.css", "editor.js"]:
+    assets = ["site.js", "conversion.js", "site.css", "editor.js", "local.js", "pdf-editor.js",
+              "utilities.js", "vendor/pdf-lib.min.js", "vendor/qrcode.js"]
+    for name in assets:
         if get("/static/" + name) != (ROOT / "static" / name).read_bytes():
             raise RuntimeError(f"Deployed {name} differs from local version")
-    print(f"{origin} passed health, crawl rules, 15 pages and 4 asset comparisons")
+    print(f"{origin} passed health, crawl rules, {len(urls)} pages and {len(assets)} asset comparisons")
 
 
 if __name__ == "__main__":

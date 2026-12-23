@@ -1,0 +1,49 @@
+{% extends "local.html" %}
+{% set slug = tool.slug %}
+{% block controls %}
+<p class="hint">{{ tool.detail }}</p>
+{% if slug == 'image-to-base64' %}
+<label id="drop-area">
+  <input id="source" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose an image">
+  {{ icon("image",30) }}<span><b>Choose an image</b> or drop it here</span>
+</label>
+<label class="lock"><input type="checkbox" id="prefix" checked> Include the data URL prefix</label>
+{% else %}
+<label class="block">{{ {'base64-to-image':'Base64 input','json-formatter':'JSON input','qr-code-generator':'Link or text'}.get(slug, 'Your text') }}
+  <textarea id="input" rows="{{ 3 if slug == 'qr-code-generator' else 7 }}" spellcheck="false" autocapitalize="off" autocomplete="off" data-limit="{{ 4300000 if slug == 'base64-to-image' else 1000 if slug == 'qr-code-generator' else 250000 }}"></textarea>
+</label>
+{% endif %}
+{% if slug == 'word-counter' %}
+<div class="counts" role="status">
+  {% for name in ['Words','Characters','Lines'] %}
+  <div><strong id="{{ name|lower }}">0</strong>{{ name }}</div>
+  {% endfor %}
+</div>
+{% elif slug == 'text-case' %}
+<label class="block">Case<select id="mode"><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="sentence">Sentence case</option></select></label>
+{% elif slug == 'json-formatter' %}
+<label class="block">Indentation<select id="mode"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="0">Compact</option></select></label>
+{% endif %}
+{% if slug not in ['word-counter','image-to-base64'] %}
+<button id="run" class="action" type="button">{{ tool.button }}</button>
+{% endif %}
+{% if slug != 'word-counter' %}
+<section id="result" hidden>
+  {% if slug in ['qr-code-generator','base64-to-image'] %}
+  <canvas aria-label="Generated image"></canvas>
+  {% else %}
+  <label class="block">Result<textarea id="output" spellcheck="false" readonly rows="6"></textarea></label>
+  {% endif %}
+  <div class="row">
+    {% if slug not in ['qr-code-generator','base64-to-image'] %}<button id="copy" type="button">Copy result</button>{% endif %}
+    <button id="save" type="button">Download</button>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if slug == 'qr-code-generator' %}
+<script defer src="{{ url_for('static', filename='vendor/qrcode.js') }}"></script>
+{% endif %}
+<script defer src="{{ url_for('static', filename='utilities.js') }}"></script>
+{% endblock %}

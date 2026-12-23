@@ -85,7 +85,13 @@ def home():
 
 
 def browser_tool():
-    return render_template("editor.html", tool=BY_ENDPOINT[request.endpoint])
+    tool = BY_ENDPOINT[request.endpoint]
+    template = {
+        "image": "editor.html", "pdf": "pdf_editor.html", "text": "utilities.html",
+    }[tool.editor]
+    if tool.slug in ("image-to-base64", "base64-to-image"):
+        template = "utilities.html"
+    return render_template(template, tool=tool)
 
 
 for item in TOOLS:

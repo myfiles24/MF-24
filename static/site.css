@@ -86,7 +86,7 @@ dialog li{margin-top:14px}
 #drop-area svg,#drop-area b{color:var(--accent)}
 #drop-area b{text-decoration:underline;text-underline-offset:3px}
 #drop-area input{opacity:0;position:absolute;inset:0;width:100%;height:100%}
-#file-chosen:not(:empty){overflow-wrap:anywhere;max-height:120px;overflow:auto;margin-top:16px;font-weight:650}
+#file-chosen:not(:empty){overflow-wrap:anywhere;max-height:255px;overflow:auto;margin-top:16px;font-weight:650}
 .options{display:flex;gap:18px}
 .options label{min-width:0;flex:1;font-weight:650;margin-top:20px}
 select{display:block;margin-top:6px;padding:0 12px;width:100%;background:var(--surface);border:1px solid var(--edge);height:48px;border-radius:10px;font-weight:500}
@@ -167,3 +167,64 @@ select{display:block;margin-top:6px;padding:0 12px;width:100%;background:var(--s
 .lock input{height:44px;margin:0;accent-color:var(--button)}
 .lock input[type=checkbox]{width:20px}
 .lock input[type=range]{flex:1;min-width:0}
+
+/* Tool directory and on-device workspaces */
+.device-filter{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px;font-weight:650;margin-left:auto}
+.device-filter input{width:18px;height:18px;margin:0;accent-color:var(--button);cursor:pointer}
+.remote{color:var(--secondary)}
+form>.local-tag.remote{margin:0 0 16px}
+.filters{flex-wrap:wrap}
+.tool-card h2{overflow-wrap:anywhere}
+#editor fieldset{border:0;padding:0;margin:0;min-width:0}
+#settings label,#editor .block{display:block;font-weight:650;margin:14px 0}
+#editor textarea,#settings input[type=text]{font:400 16px/1.45 system-ui,sans-serif;display:block;width:100%;margin:6px 0;padding:12px;background:var(--paper);color:inherit;border:1px solid var(--edge);border-radius:10px;resize:vertical}
+#editor[data-tool=json-formatter] textarea{font-family:monospace}
+#editor .row,.counts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+#editor .row button{padding:6px 15px;border-radius:10px;border:1px solid var(--edge);color:var(--accent)}
+#editor .row button:hover{background:var(--faint)}
+#editor .row #save{margin-left:auto;background:var(--button);color:white}
+#editor fieldset:disabled{opacity:.65}
+#editor fieldset:disabled button{cursor:default}
+#settings .lock{display:flex}
+#summary{overflow-wrap:anywhere}
+#result canvas{margin:16px auto;display:block;max-width:100%;max-height:360px;object-fit:contain}
+#editor[data-tool=color-picker] canvas{cursor:crosshair}
+#swatch{display:block;border-radius:10px;width:44px;height:44px;border:1px solid var(--edge)}
+.counts div{flex:1;padding:14px;border-radius:12px;background:var(--faint);font-size:14px;text-align:center}
+.counts strong{display:block;font-size:26px}
+.caution{display:block;margin:16px 0 0}
+@media(max-width:1050px){
+ .controls{flex-wrap:wrap}
+ .filters button{padding:0 13px}
+ .search{width:218px}
+}
+@media(max-width:930px){
+ .controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+ .search{width:100%;grid-column:1;grid-row:1;min-width:0}
+ .device-filter{white-space:nowrap}
+ .filters{grid-column:1/-1;grid-row:2}
+ .filters button{flex:1;white-space:nowrap}
+}
+@media(max-width:610px){
+ .filters button{padding:0 4px;font-size:13px}
+ .filters svg{display:none}
+ .device-filter{font-size:13px;gap:4px}
+ .controls{gap:8px}
+ .search{padding-inline:10px;gap:4px}
+ .search input{font-size:16px}
+ .filters{gap:4px}
+ .search svg{width:16px}
+ .counts div{padding:10px 6px;font-size:13px}
+ .counts strong{font-size:20px}
+ .tool-card{padding-block:16px}
+}
+
+#file-chosen ol{margin:0;padding:0;list-style:none}
+#file-chosen li{display:flex;align-items:center;border-bottom:1px solid var(--edge);padding:5px 0;gap:4px}
+#file-chosen li span{flex:1;min-width:0;font-size:14px}
+#file-chosen button{width:44px;background:var(--faint);border-radius:10px;font-size:21px}
+#file-chosen button:disabled{opacity:.35;cursor:default}
+#file-chosen button:focus-visible{outline-offset:-3px}
+@media(max-width:350px){
+ .search svg{display:none}
+}

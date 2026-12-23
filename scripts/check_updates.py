@@ -1,4 +1,4 @@
-"""Read PyPI metadata without installing packages or changing pins."""
+"""Compare pinned versions with PyPI and npm without installing packages."""
 
 import json
 import sys
@@ -17,16 +17,23 @@ def metadata(url):
 def dependencies():
     for requirement in (ROOT / "requirements.txt").read_text().splitlines():
         name, version = requirement.split("==")
-        yield name, version
+        yield "pypi", name, version
+    browser = json.loads((ROOT / "static/vendor/versions.json").read_text())
+    for name, version in browser.items():
+        yield "npm", name, version
 
 
 def main():
     failed = False
-    for name, pin in dependencies():
+    for registry, name, pin in dependencies():
         try:
-            info = metadata(f"https://pypi.org/pypi/{name}/json")["info"]
+            if registry == "pypi":
+                info = metadata(f"https://pypi.org/pypi/{name}/json")["info"]
+                link = info["package_url"]
+            else:
+                info = metadata(f"https://registry.npmjs.org/{name}/latest")
+                link = f"https://www.npmjs.com/package/{name}"
             latest = info["version"]
-            link = info["package_url"]
             state = "current" if latest == pin else "review"
             print(f"{name:18} pinned {pin:10} latest {latest:10} {state:7} {link}")
         except (URLError, TimeoutError, ValueError, KeyError) as exc:
