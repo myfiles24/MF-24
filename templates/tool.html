@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set title = tool.name ~ " Online for Free" %}
+{% set description = tool.description ~ " " ~ tool.detail %}
+{% block content %}
+<section class="workspace">
+  <a class="back" href="{{ url_for('home') }}#tools">{{ icon('back',18) }}All tools</a>
+  <div class="intro">{{ document(tool) }}<h1>{{ tool.name }}</h1><p>{{ tool.description }}</p></div>
+  {% set multiple = field.endswith('s') %}
+  {% set is_pdf = field.startswith('pdf') %}
+  {% set slug = tool.slug %}
+  <form class="conversion-form" enctype="multipart/form-data" method="post" data-limit="{{ limit_mb }}" data-minimum="{{ minimum }}">
+    <label id="drop-area">
+      <input type="file" name="{{ field }}" aria-label="Choose {{ 'files' if multiple else 'a file' }}" required
+        accept="{{ 'application/pdf' if is_pdf else 'image/jpeg,image/png,image/webp' if slug == 'compress-image' else 'image/*,.heic' }}" {% if multiple %}multiple{% endif %}>
+      {{ icon('upload',30) }}
+      <span><b>Choose {{ 'files' if multiple else 'a file' }}</b> or drag and drop here</span>
+      <small>{{ 'PDF' if is_pdf else 'JPG, PNG, WebP' if slug == 'compress-image' else 'Images' }} · {{ limit_mb }} MiB maximum total</small>
+    </label>
+    <div id="file-chosen" aria-live="polite"></div>
+    <div class="options">
+      {% if slug.startswith('compress') %}
+      <label class="range" for="quality_slider">Compression <output id="qualityValue">75%</output>
+        <input type="range" name="quality_slider" id="quality_slider" min="1" max="100" value="75">
+        <small>Higher quality</small><small>Smaller file</small>
+      </label>
+      {% elif slug in ['image-to-image', 'pdf-to-images'] %}
+      <label>Output format<select name="output_format" id="output_format">
+        {% for ext in (['png','jpg'] if is_pdf else ['png','jpg','webp','gif','heic']) %}
+        <option value="{{ ext }}">{{ ext|upper }}</option>
+        {% endfor %}
+      </select></label>
+      {% elif slug == 'image-to-pdf' %}
+      <label>Page size<select name="layout" id="layout"><option value="fit">Fit to image</option><option value="a4">A4</option></select></label>
+      <label>Orientation<select name="orientation" id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+      {% elif slug == 'pdf-to-word' %}
+      <label>Word layout<select name="mode"><option value="auto">Auto layout</option><option value="text">Editable text only</option></select></label>
+      {% endif %}
+    </div>
+    <p class="hint">{{ tool.detail }}</p>
+    <button class="action" type="submit">{{ tool.button }}{{ icon("arrow",18) }}</button>
+    <div class="progress" hidden><div id="progressBar" role="progressbar" aria-label="Upload progress"></div></div>
+    <div class="conversion-status" role="status" aria-live="polite"></div>
+  </form>
+  <p class="notice">{{ icon('shield',18) }}Temporary files are removed after processing.</p>
+</section>
+<script src="{{ url_for('static', filename='conversion.js') }}" defer></script>
+{% endblock %}

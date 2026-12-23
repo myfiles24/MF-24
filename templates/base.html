@@ -1,0 +1,53 @@
+{% from "art.html" import icon, mark, document %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | MyFiles24</title>
+  <meta name="description" content="{{ description }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='dm-sans.woff2') }}" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <script src="{{ url_for('static', filename='site.js') }}" defer></script>
+  {% if request.endpoint == 'home' %}
+  <meta name="google-site-verification" content="vB6-DkVjMUiwg72OoUneLXt2zCtZCbir4X8DwZqVQ0A">
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-LV5C0G3K6F"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-LV5C0G3K6F');
+  </script>
+  {% else %}
+  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+  })(window,document,'script','dataLayer','GTM-KPW4JVSL');</script>
+  {% endif %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="{{ url_for('home') }}">{{ mark() }}<span>MyFiles<b>24</b></span></a>
+    <button id="help" aria-haspopup="dialog">{{ icon("help",19) }}<span>How it works</span></button>
+    <a class="privacy" href="{{ url_for('privacy') }}">{{ icon("shield",19) }}Privacy</a>
+    <button class="round" id="theme" aria-label="Dark mode" aria-pressed="false">{{ icon("moon",20) }}{{ icon("sun",20) }}</button>
+  </nav>
+</header>
+<main class="wrap" id="main">{% block content %}{% endblock %}</main>
+<footer class="wrap"><span>© {{ current_year }} MyFiles24</span><a href="{{ url_for('privacy') }}">Privacy policy</a><a href="{{ url_for('terms') }}">Terms</a></footer>
+<dialog id="guide" aria-labelledby="guide-title">
+  <form method="dialog"><button aria-label="Close" class="round">{{ icon("close") }}</button></form>
+  <h2 id="guide-title">How it works</h2>
+  <ol>
+    <li><b>Choose a tool.</b> Search by task or select the type of file you want to upload.</li>
+    <li><b>Add your files.</b> Pick them from your device or drop them into the upload area. Check the total size limit.</li>
+    <li><b>Start the conversion.</b> Keep this tab open. Your browser downloads the result when it’s ready.</li>
+  </ol>
+  <a class="action" href="{{ url_for('home') }}#tools">Browse all tools</a>
+</dialog>
+</body>
+</html>

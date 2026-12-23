@@ -11,7 +11,7 @@ from pathlib import Path
 import pymupdf
 from flask import Flask, render_template, request, send_file, send_from_directory
 from flask_compress import Compress
-from flask_minify import Minify
+from catalog import TOOLS, BY_ENDPOINT
 from limits import configure, check_rate
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
@@ -26,7 +26,6 @@ if not GHOSTSCRIPT_PATH:
 
 app = Flask(__name__)
 Compress(app)
-Minify(app=app, html=True, js=True, cssless=True)
 app.config.update(TOOL_NAME="MyFiles24", MAX_FORM_PARTS=105, MAX_CONTENT_LENGTH=41 * 1024 * 1024)
 configure(app)
 
@@ -43,7 +42,7 @@ IMAGE_FORMATS = {
 
 @app.context_processor
 def inject_globals():
-    return {"tool_name": app.config["TOOL_NAME"], "current_year": datetime.now().year}
+    return {"tools": TOOLS, "tool_name": app.config["TOOL_NAME"], "current_year": datetime.now().year}
 
 
 @app.after_request
@@ -102,7 +101,10 @@ def conversion(field, limit_mb, minimum=1):
         @wraps(convert)
         def view():
             if request.method != "POST":
-                return render_template(f"{convert.__name__}.html", limit_mb=limit_mb)
+                return render_template(
+                    "tool.html", tool=BY_ENDPOINT[convert.__name__],
+                    limit_mb=limit_mb, field=field, minimum=minimum,
+                )
 
             rejection = check_rate()
             if rejection:

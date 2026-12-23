@@ -7,7 +7,7 @@ COPY requirements.txt .
 RUN --mount=type=secret,id=pip_ca \
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi; \
     pip install --no-cache-dir -r requirements.txt && pip check
-COPY app.py limits.py word.py ./
+COPY app.py limits.py word.py catalog.py ./
 COPY templates/ templates/
 COPY static/ static/
 RUN chmod -R a+rX /app

@@ -11,5 +11,6 @@ jobs:
         with:
           persist-credentials: false
       - run: node --check static/conversion.js
+      - run: node --check static/site.js
       - run: docker build -t mf24-test .
       - run: docker run --rm --network none -v "$PWD/tests:/app/tests:ro" mf24-test python -m unittest discover -s tests -v

@@ -1,0 +1,61 @@
+{% macro icon(name, size=22) -%}
+<svg aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+{% if name == 'arrow' %}<path d="M5 19 19 5M6 5h13v13"/>
+{% elif name == 'back' %}<path d="M20 12H4m7 7-7-7 7-7"/>
+{% elif name == 'close' %}<path d="m6 6 12 12M6 18 18 6"/>
+{% elif name == 'search' %}<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+{% elif name == 'help' %}<circle cx="12" cy="12" r="9.5"/><path d="M9.4 9a2.6 2.6 0 1 1 4 2.2c-1 .5-1.4 1-1.4 2M12 17h.02"/>
+{% elif name == 'shield' %}<path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5zM8.5 11.5l2.4 2.4 4.8-5"/>
+{% elif name == 'moon' %}<path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9.25 9.25 0 1 0 20.8 14Z"/>
+{% elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+{% elif name == 'grid' %}<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>
+{% elif name == 'pdf' %}<path d="M5 2h9l5 5v15H5zM14 2v6h5M9 13h6M9 17h4"/>
+{% elif name == 'image' %}<rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/>
+{% elif name == 'upload' %}<path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>
+{% endif %}
+</svg>
+{%- endmacro %}
+
+{% macro mark() -%}
+<svg class="mark" aria-hidden="true" width="40" height="38" viewBox="0 0 42 40" fill="none" stroke="#18223b" stroke-linejoin="round" stroke-width="2.2">
+ <path fill="#8abaff" d="M3 31V9q0-4 4-4h9l5 5h14q4 0 4 4v16q0 5-5 5H8q-5 0-5-4Z"/>
+ <path fill="#fff" d="m8 15 25-8 5 19-26 5z"/>
+ <path fill="#ffcf50" d="M4 17h34q3 0 2 4l-3 11q-.6 3-4 3H8q-4 0-4-4L2 20q0-3 2-3Z"/>
+ <path d="M14 23v2m12-2v2m-9 2q3 4 6 0" stroke-linecap="round"/>
+</svg>
+{%- endmacro %}
+
+{% macro document(tool) -%}
+<svg class="document" aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" stroke="#19223b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+{% set key = tool.slug %}
+{% if key in ['merge-pdf','image-to-pdf','image-to-image'] %}
+<rect x="8" y="11" width="37" height="45" rx="5" transform="rotate(-12 26 32)" fill="#fffdf7"/>
+{% endif %}
+<g transform="rotate({{ 7 if key in ['merge-pdf','image-to-pdf','image-to-image'] else -5 }} 32 32)">
+<path d="M18 5h21l13 13v35q0 5-5 5H18q-5 0-5-5V10q0-5 5-5Z" fill="{{ tool.color }}"/>
+<path d="M39 5v9q0 4 4 4h9" fill="#fffef9"/>
+{% if key == 'pdf-to-word' %}
+<path d="M21 28h23m-23 6h23m-23 6h12"/>
+<rect x="32" y="35" width="28" height="25" rx="5" fill="#486be9"/>
+<path stroke="white" stroke-width="3" d="m38 42 4 11 4-8 4 8 4-11"/>
+{% elif key == 'pdf-to-zip' %}
+<path d="M29 6v4h-4v4h4v4h-4v4h4v4h-4v4h4v4" stroke-width="3.5"/>
+<path fill="#fff" d="M24 34h7l2 11q0 4-4 4h-3q-4 0-4-4z"/><path d="M26 44h3"/>
+{% elif key == 'split-pdf' %}
+<path stroke-dasharray="3 4" d="M14 36h37"/>
+<g transform="translate(35 30) rotate(16)"><circle cx="11" cy="13" r="5" fill="white"/><circle cx="19" cy="-2" r="5" fill="white"/><path d="M7 10-9-7M14-1-11 13" stroke-width="3.2"/></g>
+{% elif 'image' in key %}
+<rect x="19" y="23" width="27" height="22" rx="3" fill="#fff"/>
+<circle cx="26" cy="29.5" r="2.4" fill="#ffce58"/>
+<path d="m19 40 8-5 5 4 7-9 7 9v3q0 3-3 3H22q-3 0-3-3Z" fill="#5bcba2"/>
+{% if key == 'image-to-pdf' %}<path d="M21 51h17"/>
+{% elif key == 'image-to-image' %}<path d="M36 48h23l-5-5m4 13H35l5 5" stroke-width="3"/>
+{% elif key == 'pdf-to-images' %}<path d="M54 29v12m-6-6h12M7 14v6m-3-3h6"/>
+{% else %}<circle cx="47" cy="47" r="13" fill="white"/><path d="M39 47h6l-3-3m3 3-3 3m13-3h-6l3-3m-3 3 3 3"/>{% endif %}
+{% elif key == 'merge-pdf' %}
+<path d="M21 28h16m-16 7h11M21 42h8"/><circle cx="46" cy="46" r="13" fill="#fff"/><path d="M40 46h12m-6-6v12" stroke-width="3"/>
+{% else %}
+<path d="M20 22l9 9m-9 0h9v-9m15 26-9-9m9 0h-9v9" stroke-width="3"/>
+{% endif %}
+</g></svg>
+{%- endmacro %}

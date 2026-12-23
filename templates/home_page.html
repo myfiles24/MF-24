@@ -1,118 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-LV5C0G3K6F"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-  
-    gtag('config', 'G-LV5C0G3K6F');
-  </script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="keywords" content="PDF to Word, Image to PDF, Compress PDF, Split PDF, Merge PDF, PDF to Images, MyFiles24, free file conversion, online PDF tools">
-  <meta name="description" content="MyFiles24 offers free online tools to convert, compress, and merge PDFs, images, and documents easily and securely. No signup required.">
-  <title>MyFiles24 - Free PDF, Image & File Conversion Tools</title>
-  <meta property="og:title" content="MyFiles24 - Free PDF, Image & File Tools">
-  <meta property="og:description" content="Convert, compress, and manage your PDF, images, and documents for free with MyFiles24.">
-  <meta property="og:url" content="https://mf-24.onrender.com">
-  <meta property="og:type" content="website">
-  <link rel="canonical" href="https://mf-24.onrender.com" />
-  <meta name="author" content="https://mf-24.onrender.com">
-  <meta name="google-site-verification" content="vB6-DkVjMUiwg72OoUneLXt2zCtZCbir4X8DwZqVQ0A" />
-  <link rel="icon" type="image/png" sizes="32x32" href="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/Favicon.png">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/css/style.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/css/home.css">
-  <script src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/js/script.js" defer></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "MyFiles24",
-    "url": "https://mf-24.onrender.com",
-    "applicationCategory": "Utility",
-    "operatingSystem": "All"
-  }
-  </script>
-</head>
-<body>
-<header class="main-header">
-  <div class="header-content">
-    <div class="logo">
-      <a href="/" style="text-decoration: none; color: inherit;">
-        {{ tool_name }}
-      </a>
+{% extends "base.html" %}
+{% set title = "Free PDF and Image Tools" %}
+{% set description = "Merge, split or compress PDFs, convert PDF to Word, and resize image files with nine free browser tools. No account required." %}
+{% block content %}
+<section class="hero">
+  <svg class="plane" aria-hidden="true" viewBox="0 0 220 145" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1 118C39 95 87 162 94 116C98 80 39 95 71 117Q101 137 131 77" stroke-width="2" stroke-dasharray="5 7"/>
+    <g stroke="#19223b" stroke-width="3">
+    <path d="m77 45 112-30-51 89-7-35Z" fill="#fff"/>
+    <path d="m118 59 71-44-58 54 7 35-19-20Z" fill="#91b9ff"/>
+    <path d="m131 69 58-54-22 78Z" fill="#6597ff"/>
+    <path d="M65 60 50 64m23 5-8 6M109 15v16m-8-8h16"/>
+    </g>
+  </svg>
+  <div>
+    <h1>Simple tools for <em>your files.<svg viewBox="0 0 290 18" aria-hidden="true"><path d="M4 15Q102 -1 284 8Q204 6 162 15" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></em></h1>
+    <p>Convert, compress and organize PDFs and images. Free, no sign-up.</p>
+  </div>
+  <svg class="folder" aria-hidden="true" viewBox="0 0 200 155" fill="none" stroke="#19223b" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
+    <g transform="rotate(9 100 80)">
+    <path fill="#ffad3d" d="M28 109V43q0-9 9-9h35l12 10h62q9 0 9 9v66H37Z"/>
+    <g transform="rotate(-21 76 58)">
+    <rect x="52" y="19" width="60" height="70" rx="4" fill="white"/>
+    <path d="M63 32h33M63 42h38M63 52h17"/></g>
+    <g transform="rotate(6 130 58)">
+    <rect x="90" y="13" width="60" height="63" rx="5" fill="#fff"/>
+    <rect x="97" y="21" width="46" height="41" rx="3" fill="#9ac8ff"/>
+    <circle cx="108" cy="32" r="5" fill="#ffde5c"/>
+    <path d="m97 53 13-11 8 6 11-13 14 13v12H97Z" fill="#72d6b3"/></g>
+    <path d="M28 60h130q11 0 8 11l-12 51q-2 8-11 8H45q-8 0-10-9L24 68q-1-8 4-8Z" fill="#ffda60"/>
+    <path d="M73 84v7m40-7v7m-30 5q10 15 20 0" stroke-width="5"/>
+    <path d="M57 96h12m47 0h12" stroke="#ff9464" stroke-width="6"/></g>
+    <path d="m175 5 4 13 12 4-12 4-4 13-4-13-12-4 12-4Z" fill="#ffde5c"/>
+    <path d="M6 103h12m-6-6v12m151 17 9 7m-15 2 4 9" stroke="currentColor"/>
+  </svg>
+</section>
+<section id="tools" aria-label="File tools">
+  <div class="controls">
+    <div class="filters" role="group" aria-label="Filter by input">
+      {% for key,label,symbol in [('all','All tools','grid'),('pdf','PDF','pdf'),('image','Images','image')] %}
+      <button data-category="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ icon(symbol,18) }}{{ label }}</button>
+      {% endfor %}
     </div>
-    <div class="header-quote">"Simplify your work, transform your files effortlessly."</div>
+    <label class="search">{{ icon("search",20) }}<input type="search" aria-label="Search tools" placeholder="Search tools…" autocomplete="off"><kbd>/</kbd></label>
   </div>
-</header>
-<main class="main-content" id="content-main">
-  <div class="hero-section">
-    <h1>Welcome to {{ tool_name }}</h1>
-    <p>Convert Your Files Free, Easy & Instantly!</p>
+  <div class="grid">
+    {% for item in tools %}
+    <a class="tool-card" data-type="{{ item.category }}" href="{{ url_for(item.endpoint) }}">
+      {{ document(item) }}
+      <div><h2>{{ item.name }}</h2><p>{{ item.description }}</p></div>
+      {{ icon("arrow",19) }}
+    </a>
+    {% endfor %}
   </div>
-  <div class="tools-grid">
-    <a href="{{ url_for('compress_image_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/Image_Compress.png" loading="lazy" alt="Compress Image"></div>
-      <h2>Compress Image</h2>
-      <p>Reduce image file size with quality control.</p>
-    </a>
-    <a href="{{ url_for('image_to_image_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/Image_to_Image.png" loading="lazy" alt="Image to Image"></div>
-      <h2>Image to Image</h2>
-      <p>Convert image formats (JPG, PNG...)</p>
-    </a>
-    <a href="{{ url_for('image_to_pdf_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/Image _to_PDF.png" loading="lazy" alt="Image to PDF"></div>
-      <h2>Image to PDF</h2>
-      <p>Convert images into a single PDF file.</p>
-    </a>
-    <a href="{{ url_for('merge_pdf_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/Merge_PDF.png" loading="lazy" alt="Merge PDF"></div>
-      <h2>Merge PDFs</h2>
-      <p>Combine multiple PDFs into one.</p>
-    </a>
-    <a href="{{ url_for('pdf_to_zip_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/PDF_to_ZIP.png" loading="lazy" alt="PDF to ZIP"></div>
-      <h2>PDF to ZIP</h2>
-      <p>Zip your PDF files for easy sharing.</p>
-    </a>
-    <a href="{{ url_for('pdf_to_word_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/PDF_to_Word.png" loading="lazy" alt="PDF to Word"></div>
-      <h2>PDF to Word</h2>
-      <p>Convert your PDF documents to Word format.</p>
-    </a>
-    <a href="{{ url_for('compress_pdf_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/Compress_PDF.png" loading="lazy" alt="Compress PDF"></div>
-      <h2>Compress PDF</h2>
-      <p>Shrink your PDF file size easily.</p>
-    </a>
-    <a href="{{ url_for('pdf_to_images_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/PDF_to_IMAGE.png" loading="lazy" alt="PDF to Images"></div>
-      <h2>PDF to Images</h2>
-      <p>Convert each PDF page to image format.</p>
-    </a>
-    <a href="{{ url_for('split_pdf_tool') }}" class="tool-card">
-      <div class="tool-icon"><img src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/images/Split_PDF.png" loading="lazy" alt="Split PDF"></div>
-      <h2>Split PDF</h2>
-      <p>Split your PDF into individual pages.</p>
-    </a>
-  </div>
-</main>
-
-  <footer class="footer bg-light py-2 border-top mt-auto">
-    <div class="container text-center">
-      <p class="mb-1">&copy; {{ current_year }} {{ tool_name }}. All rights reserved.</p>
-      <p class="mb-0">
-        <a href="{{ url_for('privacy') }}">Privacy Policy</a> |
-        <a href="{{ url_for('terms') }}">Terms & Conditions</a>
-      </p>
-    </div>
-  </footer>
-  
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
-</body>
-</html>
+  <div id="empty" hidden>No matching tools. <button type="button">Clear filters</button></div>
+  <div id="count" class="sr" role="status"></div>
+</section>
+{% endblock %}
