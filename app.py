@@ -1,595 +1,333 @@
-import os
-import uuid
-import zipfile
 import io
-import tempfile
+import os
 import shutil
-from flask import Flask, render_template, request, send_file, url_for, flash, redirect, after_this_request
+import subprocess
+import tempfile
+import zipfile
+from contextlib import closing
+from datetime import datetime
+from functools import wraps
+from pathlib import Path
+
+import pymupdf
+from flask import Flask, render_template, request, send_file, send_from_directory
 from flask_compress import Compress
 from flask_minify import Minify
-from werkzeug.utils import secure_filename
-from PIL import Image, ImageDraw, Image, PngImagePlugin
-from pillow_heif import register_heif_opener
-register_heif_opener()
 from pdf2docx import Converter
-import fitz  # PyMuPDF
-from PyPDF2 import PdfMerger, PdfReader, PdfWriter
-import subprocess
-import traceback
-from flask import session
-from flask import send_from_directory
-from datetime import datetime
-import pillow_heif
-from docx import Document
+from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
+from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PdfReadError
+from werkzeug.utils import secure_filename
 
-
-progress_data = {}
-
-# 🔵 Dynamically locate Ghostscript binary
-import shutil as pyshutil
-GHOSTSCRIPT_PATH = pyshutil.which('gs')
+register_heif_opener()
+GHOSTSCRIPT_PATH = shutil.which("gs")
 if not GHOSTSCRIPT_PATH:
     raise RuntimeError("Ghostscript binary 'gs' not found on the system PATH.")
-
-# 🔵 Log Ghostscript version for debugging
-def log_ghostscript_version():
-    try:
-        result = subprocess.run([GHOSTSCRIPT_PATH, "--version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
-        print(f"Ghostscript version: {result.stdout.strip()}")
-    except Exception as e:
-        print(f"Failed to check Ghostscript version: {e}")
-
-log_ghostscript_version()
 
 app = Flask(__name__)
 Compress(app)
 Minify(app=app, html=True, js=True, cssless=True)
-app.secret_key = "165a5b9bf2767a2cc5cb46e949de35466433925a844f026a651aa15d86b82384"
+app.config.update(TOOL_NAME="MyFiles24", MAX_FORM_PARTS=105)
 
-app.config["TOOL_NAME"] = "MyFiles24"
+MIB = 1024 * 1024
+MAX_PIXELS = 40_000_000
+MAX_PAGES = 500
+IMAGE_FORMATS = {
+    "jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "webp": "WEBP",
+    "gif": "GIF", "heic": "HEIF",
+}
+
 
 @app.context_processor
 def inject_globals():
-    return {
-        "tool_name": app.config["TOOL_NAME"],
-        "current_year": datetime.now().year
-    }
+    return {"tool_name": app.config["TOOL_NAME"], "current_year": datetime.now().year}
 
-@app.before_request
-def assign_session_id():
-    if 'id' not in session:
-        session['id'] = str(uuid.uuid4())
-
-@app.route('/progress')
-def get_progress():
-    session_id = session.get('id')
-    return {'progress': progress_data.get(session_id, 0)}
 
 @app.route("/")
 def home():
     return render_template("home_page.html")
 
+
 @app.route("/privacy")
 def privacy():
     return render_template("privacy.html")
+
 
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
 
-@app.route('/sitemap.xml')
+
+@app.route("/sitemap.xml")
 def sitemap():
-    return send_file('static/sitemap.xml', mimetype='application/xml')
+    return send_file("static/sitemap.xml", mimetype="application/xml")
 
-@app.route('/robots.txt')
+
+@app.route("/robots.txt")
 def robots():
-    return send_from_directory(app.static_folder, 'robots.txt', mimetype='text/plain')
+    return send_from_directory(app.static_folder, "robots.txt", mimetype="text/plain")
 
-@app.context_processor
-def inject_now():
-    return {'current_year': datetime.now().year}
 
-@app.route('/compress-image', methods=['GET', 'POST'])
-def compress_image_tool():
-    session_id = session.get('id')
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        image = request.files.get("image_file")
-        input_quality = int(request.form.get("quality_slider", 75))
-        input_quality = max(1, min(input_quality, 100))
-        quality = 100 - input_quality + 1  # Invert for compression logic
+class InvalidUpload(Exception):
+    pass
 
-        if image:
-            ext = image.filename.rsplit('.', 1)[-1].lower()
-            allowed = ['jpg', 'jpeg', 'png', 'webp']
-            if ext not in allowed:
-                flash("Only JPG, JPEG, PNG, and WEBP formats are supported.", "danger")
-                return redirect(request.url)
 
-            format_map = {
-                'jpg': 'JPEG',
-                'jpeg': 'JPEG',
-                'png': 'PNG',
-                'webp': 'WEBP'
-            }
-            image_format = format_map[ext]
-            filename = f"MyFiles24_compressed.{ext}"
+@app.errorhandler(413)
+def too_large(error):
+    return {"error": "Upload too large. Reduce the total size or number of files."}, 413
 
-            temp_dir = tempfile.mkdtemp()
-            filepath = os.path.join(temp_dir, filename)
-            progress_data[session_id] = 40
 
-            img = Image.open(image)
+def conversion(field, limit_mb, minimum=1):
+    """Share form rendering, upload checks and temporary file lifetime across tools."""
+    def decorate(convert):
+        @wraps(convert)
+        def view():
+            if request.method == "GET":
+                return render_template(f"{convert.__name__}.html", limit_mb=limit_mb)
 
-            if ext in ['jpg', 'jpeg', 'webp']:
-                img = img.convert("RGB")
-                img.save(
-                    filepath,
-                    format=image_format,
-                    quality=quality,              # compression quality
-                    optimize=True,                # lossless optimization
-                    progressive=True              # better web-optimized output
-                )
-            elif ext == 'png':
-                # Extra: convert to palette-based for better compression
-                img = img.convert("P", palette=Image.ADAPTIVE)
+            # Allow multipart headers in addition to the advertised combined file limit.
+            request.max_content_length = (limit_mb + 1) * MIB
+            files = request.files.getlist(field)
+            if len(files) < minimum or any(not f.filename for f in files):
+                return {"error": f"Select at least {minimum} file(s)."}, 400
+            if not field.endswith("s") and len(files) != 1:
+                return {"error": "Select a single file."}, 400
+            total = 0
+            for upload in files:
+                total += upload.stream.seek(0, os.SEEK_END)
+                upload.stream.seek(0)
+            if total > limit_mb * MIB:
+                return too_large(None)
 
-                # Remove metadata and strip chunks
-                meta = PngImagePlugin.PngInfo()
+            try:
+                with tempfile.TemporaryDirectory() as directory:
+                    output = convert(files, Path(directory))
+                    # On Linux the open download remains readable after unlink.
+                    response = send_file(output, as_attachment=True, conditional=False, etag=False)
+                    response.cache_control.no_store = True
+                    return response
+            except InvalidUpload as exc:
+                return {"error": str(exc)}, 400
+            except (PdfReadError, Image.DecompressionBombError, pymupdf.FileDataError):
+                return {"error": "Cannot read this file. Check its format and size."}, 400
+            except subprocess.TimeoutExpired:
+                return {"error": "Conversion timed out. Try a smaller file."}, 504
+            except Exception:
+                app.logger.exception("Conversion failed in %s", convert.__name__)
+                return {"error": "Conversion failed. Check the file and try again."}, 500
 
-                img.save(
-                    filepath,
-                    format="PNG",
-                    optimize=True,
-                    compress_level=9,
-                    pnginfo=meta
-                )
+        return view
+    return decorate
 
-            progress_data[session_id] = 100
 
-            @after_this_request
-            def cleanup(response):
-                shutil.rmtree(temp_dir, ignore_errors=True)
-                return response
+def quality():
+    level = request.form.get("quality_slider", "75")
+    try:
+        value = int(level)
+    except ValueError:
+        value = 0
+    if not 1 <= value <= 100:
+        raise InvalidUpload("Compression level must be between 1 and 100.")
+    return value
 
-            return send_file(filepath, as_attachment=True)
 
-        flash("No image uploaded", "danger")
-    return render_template("compress_image_tool.html")
-    
-@app.route("/split-pdf", methods=["GET", "POST"])
-def split_pdf_tool():
-    session_id = session.get('id')
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        pdf_file = request.files.get("pdf_file")
-        if pdf_file:
-            temp_dir = tempfile.mkdtemp()
-            input_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
-            pdf_file.save(input_path)
-            reader = PdfReader(input_path)
-            output_dir = tempfile.mkdtemp()
-            for i, page in enumerate(reader.pages):
-                writer = PdfWriter()
-                writer.add_page(page)
-                writer.add_metadata({"/Producer": "MyFiles24"})
-                part_path = os.path.join(output_dir, f"MyFiles24_page_{i+1}.pdf")
-                with open(part_path, "wb") as f:
-                    writer.write(f)
+def open_image(upload):
+    try:
+        with Image.open(upload.stream) as source:
+            if source.width * source.height > MAX_PIXELS:
+                raise InvalidUpload("Image exceeds 40 megapixels.")
+            return ImageOps.exif_transpose(source)
+    except (OSError, ValueError, SyntaxError) as exc:
+        raise InvalidUpload("Unreadable image. Check all selected files.") from exc
 
-            zip_path = os.path.join(temp_dir, "MyFiles24_split_pdf.zip")
-            with zipfile.ZipFile(zip_path, 'w') as zipf:
-                for filename in os.listdir(output_dir):
-                    zipf.write(os.path.join(output_dir, filename), filename)
-            shutil.rmtree(output_dir)
-            progress_data[session_id] = 100
 
-            @after_this_request
-            def cleanup(response):
-                shutil.rmtree(temp_dir, ignore_errors=True)
-                return response
+def rgb(image):
+    if image.has_transparency_data:
+        rgba = image.convert("RGBA")
+        background = Image.new("RGB", image.size, "white")
+        background.paste(rgba, mask=rgba.getchannel("A"))
+        return background
+    return image.convert("RGB")
 
-            return send_file(zip_path, as_attachment=True)
-        flash("No PDF uploaded", "danger")
-    return render_template("split_pdf_tool.html")
 
-@app.route("/compress-pdf", methods=["GET", "POST"])
-def compress_pdf_tool():
-    session_id = session.get("id")
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        pdf_file = request.files.get("pdf_file")
-        compress_level = int(request.form.get("quality_slider", 75))
+def read_pdf(upload):
+    stream = upload.stream
+    if stream.read(5) != b"%PDF-":
+        raise InvalidUpload("Select a valid PDF file.")
+    stream.seek(0)
+    reader = PdfReader(stream)
+    if reader.is_encrypted:
+        raise InvalidUpload("Remove password protection before uploading.")
+    if not 1 <= len(reader.pages) <= MAX_PAGES:
+        raise InvalidUpload(f"Select a PDF with 1 to {MAX_PAGES} pages.")
+    stream.seek(0)
+    return reader
 
-        if not pdf_file:
-            flash("No PDF file uploaded.", "danger")
-            return redirect(request.url)
 
-        temp_dir = tempfile.mkdtemp()
-        filename = secure_filename(pdf_file.filename)
-        input_path = os.path.join(temp_dir, filename)
-        output_path = os.path.join(temp_dir, f"MyFiles24_compressed_{filename}")
-        pdf_file.save(input_path)
+def save_pdf(upload, directory):
+    read_pdf(upload)
+    path = directory / "input.pdf"
+    upload.save(path)
+    return path
 
-        if compress_level <= 25:
-            preset = "/prepress"
-        elif compress_level <= 50:
-            preset = "/printer"
-        elif compress_level <= 75:
-            preset = "/ebook"
+
+@app.route("/compress-image", methods=["GET", "POST"])
+@conversion("image_file", 20)
+def compress_image_tool(files, directory):
+    level = quality()
+    ext = Path(files[0].filename).suffix.lower().lstrip(".")
+    if ext not in ("jpg", "jpeg", "png", "webp"):
+        raise InvalidUpload("Select a JPG, JPEG, PNG or WebP file.")
+    output = directory / f"MyFiles24_compressed.{ext}"
+    with open_image(files[0]) as image:
+        if ext == "png":
+            colors = 256 - round((level - 1) * 224 / 99)
+            image.convert("RGBA").quantize(colors).save(output, optimize=True)
+        elif ext == "webp":
+            image.save(output, quality=101 - level)
         else:
-            preset = "/screen"
+            rgb(image).save(output, quality=101 - level, optimize=True, progressive=True)
+    return output
 
-        progress_data[session_id] = 40
-
-        try:
-            result = subprocess.run([
-                GHOSTSCRIPT_PATH,
-                "-sDEVICE=pdfwrite",
-                "-dCompatibilityLevel=1.4",
-                f"-dPDFSETTINGS={preset}",
-                "-dNOPAUSE",
-                "-dQUIET",
-                "-dBATCH",
-                f"-sOutputFile={output_path}",
-                input_path
-            ], capture_output=True, text=True)
-
-            if result.returncode != 0:
-                print(f"Ghostscript Error: {result.stderr}")
-                raise Exception("Ghostscript compression failed.")
-
-            # ✅ Add MyFiles24 metadata
-            reader = PdfReader(output_path)
-            writer = PdfWriter()
-            for page in reader.pages:
-                writer.add_page(page)
-            writer.add_metadata({"/Producer": "MyFiles24"})
-            with open(output_path, "wb") as f:
-                writer.write(f)
-
-            progress_data[session_id] = 100
-
-            @after_this_request
-            def cleanup(response):
-                shutil.rmtree(temp_dir, ignore_errors=True)
-                return response
-
-            return send_file(output_path, as_attachment=True, download_name=f"MyFiles24_compressed_{filename}")
-        except Exception as e:
-            print("Compression failed:", traceback.format_exc())
-            flash("Compression failed. Please try again later.", "danger")
-            progress_data[session_id] = 0
-
-    return render_template("compress_pdf_tool.html")
 
 @app.route("/image-to-image", methods=["GET", "POST"])
-def image_to_image_tool():
-    session_id = session.get('id')
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        image = request.files.get("image_file")
-        output_format = request.form.get("output_format", "png").lower()
+@conversion("image_file", 20)
+def image_to_image_tool(files, directory):
+    ext = request.form.get("output_format", "png").lower()
+    if ext not in IMAGE_FORMATS:
+        raise InvalidUpload("Unsupported image output format.")
+    output = directory / f"MyFiles24_converted.{ext}"
+    with open_image(files[0]) as image:
+        if ext in ("jpg", "jpeg", "heic") or image.mode == "CMYK":
+            image = rgb(image)
+        image.save(output, format=IMAGE_FORMATS[ext])
+    return output
 
-        if image:
-            temp_dir = tempfile.mkdtemp()
-            filename = f"MyFiles24_converted.{output_format}"
-            filepath = os.path.join(temp_dir, filename)
-
-
-            try:
-                img = Image.open(image)
-                progress_data[session_id] = 40
-
-                # Convert to RGB if needed
-                if output_format in ["jpg", "jpeg", "webp", "heic"]:
-                    img = img.convert("RGB")
-
-                # Actual saving logic
-                if output_format == "heic":
-                    img.save(filepath, format="HEIF")
-                else:
-                    format_map = {
-                        "jpg": "JPEG",
-                        "jpeg": "JPEG",
-                        "png": "PNG",
-                        "webp": "WEBP",
-                        "gif": "GIF"
-                    }
-                    img.save(filepath, format=format_map[output_format])
-
-                progress_data[session_id] = 100
-
-                @after_this_request
-                def cleanup(response):
-                    shutil.rmtree(temp_dir, ignore_errors=True)
-                    return response
-
-                return send_file(filepath, as_attachment=True)
-
-            except Exception as e:
-                flash(f"Error converting image: {str(e)}", "danger")
-                return redirect(request.url)
-
-        flash("No image uploaded", "danger")
-    return render_template("image_to_image_tool.html")
 
 @app.route("/image-to-pdf", methods=["GET", "POST"])
-def image_to_pdf_tool():
-    session_id = session.get("id")
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        files = request.files.getlist("image_files")
-        layout = request.form.get("layout", "fit")
-        orientation = request.form.get("orientation", "portrait")
+@conversion("image_files", 15)
+def image_to_pdf_tool(files, directory):
+    layout = request.form.get("layout", "fit")
+    orientation = request.form.get("orientation", "portrait")
+    if layout not in ("a4", "fit") or orientation not in ("portrait", "landscape"):
+        raise InvalidUpload("Invalid page layout or orientation.")
+    output = directory / "MyFiles24_output.pdf"
+    with pymupdf.open() as doc:
+        for upload in files:
+            with open_image(upload) as image:
+                if layout == "a4":
+                    width, height = pymupdf.paper_size("a4")
+                    if orientation == "landscape":
+                        width, height = height, width
+                    image.thumbnail((int(width * 300 / 72), int(height * 300 / 72)))
+                else:
+                    width, height = image.width * 72 / 225, image.height * 72 / 225
+                page = doc.new_page(width=width, height=height)
+                data = io.BytesIO()
+                rgb(image).save(data, format="JPEG", quality=90)
+                page.insert_image(page.rect, stream=data, keep_proportion=True)
+        doc.set_metadata({"producer": "MyFiles24"})
+        doc.save(output)
+    return output
 
-        if not files or not any(f.filename for f in files):
-            flash("No image files uploaded", "danger")
-            return redirect(request.url)
 
-        temp_dir = tempfile.mkdtemp()
-        pdf_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
-        a4_size = (2480, 3508) if orientation == "portrait" else (3508, 2480)
+@app.route("/compress-pdf", methods=["GET", "POST"])
+@conversion("pdf_file", 15)
+def compress_pdf_tool(files, directory):
+    preset = ("/prepress", "/printer", "/ebook", "/screen")[(quality() - 1) // 25]
+    source = save_pdf(files[0], directory)
+    name = secure_filename(Path(files[0].filename).stem)[:120] or "document"
+    output = directory / f"MyFiles24_compressed_{name}.pdf"
+    result = subprocess.run([
+        GHOSTSCRIPT_PATH, "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.4",
+        f"-dPDFSETTINGS={preset}", "-dNOPAUSE", "-dQUIET", "-dBATCH",
+        f"-sOutputFile={output}", str(source),
+    ], timeout=25, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if result.returncode or not output.is_file():
+        raise InvalidUpload("Ghostscript could not compress this PDF.")
+    return output
 
-        margin_side = 10
-        margin_top_bottom = 20
-        first_image = None
-        append_images = []
-
-        try:
-            for idx, f in enumerate(files):
-                if not f.filename:
-                    continue
-
-                try:
-                    img = Image.open(f).convert("RGB")
-
-                    if layout == "a4":
-                        max_width = a4_size[0] - (margin_side * 2)
-                        max_height = a4_size[1] - (margin_top_bottom * 2)
-
-                        ratio = min(max_width / img.width, max_height / img.height)
-                        new_size = (int(img.width * ratio), int(img.height * ratio))
-                        img = img.resize(new_size, Image.LANCZOS)
-
-                        bg = Image.new("RGB", a4_size, "white")
-                        x_offset = (a4_size[0] - new_size[0]) // 2
-                        y_offset = (a4_size[1] - new_size[1]) // 2
-                        bg.paste(img, (x_offset, y_offset))
-                        img = bg
-
-                    if first_image is None:
-                        first_image = img
-                    else:
-                        append_images.append(img)
-
-                    # Free memory after each step
-                    f.close()
-
-                except Exception as e:
-                    print(f"Skipping invalid file {f.filename}: {e}")
-
-                progress_data[session_id] = int(40 + (idx / len(files)) * 50)
-
-            if first_image:
-                first_image.save(
-                    pdf_path,
-                    save_all=True,
-                    append_images=append_images,
-                    resolution=225.0,
-                    quality=90
-                )
-
-            # ✅ Add metadata
-            final_path = os.path.join(temp_dir, "MyFiles24_output.pdf")
-            reader = PdfReader(pdf_path)
-            writer = PdfWriter()
-            for page in reader.pages:
-                writer.add_page(page)
-            writer.add_metadata({"/Producer": "MyFiles24"})
-            with open(final_path, "wb") as f:
-                writer.write(f)
-
-            progress_data[session_id] = 100
-
-            @after_this_request
-            def cleanup(response):
-                shutil.rmtree(temp_dir, ignore_errors=True)
-                return response
-
-            return send_file(final_path, as_attachment=True)
-
-        except Exception as e:
-            flash(f"Error creating PDF: {str(e)}", "danger")
-            return redirect(request.url)
-
-    return render_template("image_to_pdf_tool.html")
 
 @app.route("/merge-pdf", methods=["GET", "POST"])
-def merge_pdf_tool():
-    session_id = session.get('id')
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        files = request.files.getlist("pdf_files")
-        merger = PdfMerger()
-        for file in files:
-            if file.filename:
-                merger.append(PdfReader(file))
-        progress_data[session_id] = 40
+@conversion("pdf_files", 20, minimum=2)
+def merge_pdf_tool(files, directory):
+    output = directory / "MyFiles24_merged.pdf"
+    writer = PdfWriter()
+    for upload in files:
+        reader = read_pdf(upload)
+        if len(writer.pages) + len(reader.pages) > MAX_PAGES:
+            raise InvalidUpload(f"Merged document exceeds {MAX_PAGES} pages.")
+        for page in reader.pages:
+            writer.add_page(page)
+    writer.add_metadata({"/Producer": "MyFiles24"})
+    writer.write(str(output))
+    return output
 
-        temp_dir = tempfile.mkdtemp()
-        pdf_path = os.path.join(temp_dir, "MyFiles24_merged.pdf")
-        with open(pdf_path, "wb") as f:
-            merger.write(f)
 
-        # ✅ Add metadata
-        writer = PdfWriter()
-        for file in files:
-            reader = PdfReader(file)
-            for page in reader.pages:
-                writer.add_page(page)
-        writer.add_metadata({"/Producer": "MyFiles24"})
-        with open(pdf_path, "wb") as f:
-            writer.write(f)
+@app.route("/split-pdf", methods=["GET", "POST"])
+@conversion("pdf_file", 20)
+def split_pdf_tool(files, directory):
+    reader = read_pdf(files[0])
+    output = directory / "MyFiles24_split_pdf.zip"
+    with zipfile.ZipFile(output, "w") as archive:
+        for index, page in enumerate(reader.pages, 1):
+            writer = PdfWriter()
+            writer.add_page(page)
+            writer.add_metadata({"/Producer": "MyFiles24"})
+            part = io.BytesIO()
+            writer.write(part)
+            archive.writestr(f"MyFiles24_page_{index}.pdf", part.getvalue())
+    return output
 
-        progress_data[session_id] = 100
-
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
-
-        return send_file(pdf_path, as_attachment=True)
-    return render_template("merge_pdf_tool.html")
 
 @app.route("/pdf-to-zip", methods=["GET", "POST"])
-def pdf_to_zip_tool():
-    session_id = session.get('id')
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        files = request.files.getlist("pdf_files")
-        if files:
-            temp_dir = tempfile.mkdtemp()
-            zip_path = os.path.join(temp_dir, "MyFiles24_pdf_files.zip")
-            with zipfile.ZipFile(zip_path, 'w') as zipf:
-                for pdf_file in files:
-                    if pdf_file.filename:
-                        filename = secure_filename(pdf_file.filename)
-                        filepath = os.path.join(temp_dir, f"MyFiles24_{filename}")
-                        pdf_file.save(filepath)
-                        zipf.write(filepath, arcname=filename)
-            progress_data[session_id] = 100
+@conversion("pdf_files", 40)
+def pdf_to_zip_tool(files, directory):
+    output = directory / "MyFiles24_pdf_files.zip"
+    used = set()
+    with zipfile.ZipFile(output, "w") as archive:
+        for upload in files:
+            read_pdf(upload)
+            stem = secure_filename(Path(upload.filename).stem)[:120] or "document"
+            name = f"{stem}.pdf"
+            number = 1
+            while name.casefold() in used:
+                number += 1
+                name = f"{stem}_{number}.pdf"
+            used.add(name.casefold())
+            with archive.open(name, "w") as entry:
+                shutil.copyfileobj(upload.stream, entry)
+    return output
 
-            @after_this_request
-            def cleanup(response):
-                shutil.rmtree(temp_dir, ignore_errors=True)
-                return response
-
-            return send_file(zip_path, as_attachment=True)
-        flash("No PDF files uploaded", "danger")
-    return render_template("pdf_to_zip_tool.html")
 
 @app.route("/pdf-to-images", methods=["GET", "POST"])
-def pdf_to_images_tool():
-    session_id = session.get("id")
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        pdf_file = request.files.get("pdf_file")
-        output_format = request.form.get("output_format", "png").lower()
+@conversion("pdf_file", 20)
+def pdf_to_images_tool(files, directory):
+    ext = request.form.get("output_format", "png").lower()
+    if ext not in ("png", "jpg"):
+        raise InvalidUpload("Choose PNG or JPG.")
+    source = save_pdf(files[0], directory)
+    output = directory / "MyFiles24_pdf_images.zip"
+    with pymupdf.open(source) as doc, zipfile.ZipFile(output, "w") as archive:
+        for index, page in enumerate(doc, 1):
+            if page.rect.width * page.rect.height * 4 > MAX_PIXELS:
+                raise InvalidUpload("PDF page exceeds the rendering size limit.")
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
+            archive.writestr(f"MyFiles24_page_{index}.{ext}", pix.tobytes(ext))
+    return output
 
-        if not pdf_file:
-            flash("No PDF file uploaded.", "danger")
-            return redirect(request.url)
-
-        if output_format not in ["png", "jpg"]:
-            flash("Invalid output format.", "danger")
-            return redirect(request.url)
-
-        temp_dir = tempfile.mkdtemp()
-        input_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
-        pdf_file.save(input_path)
-
-        doc = fitz.open(input_path)
-        output_images = []
-
-        progress_data[session_id] = 40
-
-        for page_num in range(len(doc)):
-            page = doc.load_page(page_num)
-            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))  # High quality
-
-            # JPG must be RGB (no alpha channel)
-            if output_format == "jpg" and pix.alpha:
-                pix = fitz.Pixmap(fitz.csRGB, pix)
-
-            img_path = os.path.join(temp_dir, f"MyFiles24_page_{page_num + 1}.{output_format}")
-            pix.save(img_path)
-            output_images.append(img_path)
-
-        # Zip all images
-        zip_path = os.path.join(temp_dir, f"MyFiles24_pdf_images_{uuid.uuid4().hex}.zip")
-        with zipfile.ZipFile(zip_path, "w") as zipf:
-            for img in output_images:
-                zipf.write(img, arcname=os.path.basename(img))
-
-        progress_data[session_id] = 100
-
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(temp_dir, ignore_errors=True)
-            return response
-
-        return send_file(zip_path, as_attachment=True, download_name=os.path.basename(zip_path))
-
-    return render_template("pdf_to_images_tool.html")
 
 @app.route("/pdf-to-word", methods=["GET", "POST"])
-def pdf_to_word_tool():
-    session_id = session.get('id')
-    if request.method == "POST":
-        progress_data[session_id] = 10
-        pdf_file = request.files.get("pdf_file")
+@conversion("pdf_file", 12)
+def pdf_to_word_tool(files, directory):
+    source = save_pdf(files[0], directory)
+    output = directory / "MyFiles24_converted.docx"
+    # Generic LibreOffice conversion can interpret PDF bytes as plain text.
+    with closing(Converter(str(source))) as converter:
+        converter.convert(str(output), ignore_page_error=False)
+    return output
 
-        if pdf_file:
-            temp_dir = tempfile.mkdtemp()
-            pdf_path = os.path.join(temp_dir, secure_filename(pdf_file.filename))
-            pdf_file.save(pdf_path)
-            output_path = os.path.join(temp_dir, "MyFiles24_converted.docx")
-            progress_data[session_id] = 40
-
-            # Try to locate LibreOffice in common locations
-            possible_paths = [
-                shutil.which("soffice"),
-                shutil.which("libreoffice"),
-                "/usr/bin/soffice",
-                "/usr/lib/libreoffice/program/soffice"
-            ]
-            libreoffice_path = next((p for p in possible_paths if p and os.path.exists(p)), None)
-
-            try:
-                if libreoffice_path:
-                    # ✅ Convert PDF to DOCX using LibreOffice
-                    subprocess.run([
-                        libreoffice_path,
-                        "--headless",
-                        "--convert-to", "docx",
-                        pdf_path,
-                        "--outdir", temp_dir
-                    ], check=True)
-
-                    converted_file = os.path.join(
-                        temp_dir,
-                        os.path.splitext(os.path.basename(pdf_path))[0] + ".docx"
-                    )
-                    os.rename(converted_file, output_path)
-
-                else:
-                    # ⚠️ Fallback to pdf2docx if LibreOffice not available
-                    from pdf2docx import Converter
-                    cv = Converter(pdf_path)
-                    cv.convert(output_path)
-                    cv.close()
-
-                progress_data[session_id] = 100
-
-                @after_this_request
-                def cleanup(response):
-                    shutil.rmtree(temp_dir, ignore_errors=True)
-                    return response
-
-                return send_file(output_path, as_attachment=True)
-
-            except Exception as e:
-                flash(f"Conversion failed: {str(e)}", "danger")
-                progress_data[session_id] = 0
-                return redirect(request.url)
-
-        flash("No PDF uploaded", "danger")
-
-    return render_template("pdf_to_word_tool.html")
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 8000))
-    app.run(host='0.0.0.0', port=port)
-
-
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))

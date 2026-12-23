@@ -17,8 +17,8 @@
   <link rel="canonical" href="https://www.myfiles24.com/image-to-image" />
   <meta name="author" content="myfiles24.com">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/css/style.css">
-  <script src="https://cdn.jsdelivr.net/gh/myfiles24/myfiles24-static@main/static/js/script.js" defer></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <script src="{{ url_for('static', filename='conversion.js') }}" defer></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -55,7 +55,7 @@
 
     <form method="POST" action="{{ url_for('image_to_image_tool') }}" enctype="multipart/form-data" class="conversion-form">
       <div class="alert alert-info mt-2 mb-3 p-2 rounded" role="alert" style="font-size: 0.9rem;">
-        ⚠️ <strong>Note:</strong> Maximum file upload size is <strong>20MB</strong>. Larger files will not be accepted.
+        ⚠️ <strong>Note:</strong> Maximum total upload size is <strong>{{ limit_mb }} MiB</strong>.
     </div>
       <div class="upload-section" id="drop-area">
         <input type="file" id="image-file-upload" name="image_file" accept="image/*" required>
@@ -75,9 +75,10 @@
       </div>
 
       <div class="progress my-3">
-        <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%">0%</div>
+        <div class="progress-bar" id="progressBar" role="progressbar" aria-label="Upload progress" style="width: 0%">0%</div>
       </div>
 
+      <div class="conversion-status" role="status" aria-live="polite"></div>
       <button type="submit" class="action-button">Convert</button>
     </form>
 
@@ -92,55 +93,6 @@
   </div>
 </main>
 
-<script>
-  const form = document.querySelector(".conversion-form");
-  const progressBar = document.getElementById("progressBar");
-  const dropArea = document.getElementById("drop-area");
-  const input = document.getElementById("image-file-upload");
-  const chosen = document.getElementById("file-chosen");
-
-  // 📦 Progress
-  form.addEventListener("submit", () => {
-    progressBar.style.width = "0%";
-    progressBar.textContent = "0%";
-
-    const interval = setInterval(() => {
-      fetch("/progress")
-        .then(res => res.json())
-        .then(data => {
-          let percent = data.progress || 0;
-          progressBar.style.width = percent + "%";
-          progressBar.textContent = percent + "%";
-
-          if (percent >= 100) clearInterval(interval);
-        });
-    }, 400);
-  });
-
-  // 📁 File name preview
-  input.addEventListener("change", () => {
-    if (input.files.length > 0) {
-      chosen.textContent = Array.from(input.files).map(f => f.name).join(", ");
-    } else {
-      chosen.textContent = "No files chosen";
-    }
-  });
-
-  // 🧲 Drag and drop
-  dropArea.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropArea.classList.add("hover");
-  });
-  dropArea.addEventListener("dragleave", () => dropArea.classList.remove("hover"));
-  dropArea.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropArea.classList.remove("hover");
-    if (e.dataTransfer.files.length) {
-      input.files = e.dataTransfer.files;
-      chosen.textContent = e.dataTransfer.files[0].name;
-    }
-  });
-</script>
 
   <footer class="footer bg-light py-2 border-top mt-auto">
     <div class="container text-center">
@@ -152,6 +104,6 @@
     </div>
   </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
 </body>
 </html>

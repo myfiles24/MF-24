@@ -1,9 +1,5 @@
 services:
   - type: web
     name: MF-24
-    env: python
-    buildpacks:
-      - url: https://github.com/myfiles24/render-libreoffice-buildpack.git
-      - url: https://github.com/render-oss/render-buildpack-python.git
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    runtime: docker
+    dockerfilePath: ./Dockerfile
