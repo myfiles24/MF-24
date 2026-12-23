@@ -42,6 +42,12 @@
     <div class="conversion-status" role="status" aria-live="polite"></div>
   </form>
   <p class="notice">{{ icon('shield',18) }}Temporary files are removed after processing.</p>
+  <nav class="related" aria-label="More tools">
+    <h2>More {{ "PDF" if tool.category == "pdf" else "image" }} tools</h2>
+    {% for other in tools if other.category == tool.category and other.slug != slug %}
+    <a href="{{ url_for(other.endpoint) }}">{{ other.name }}{{ icon('arrow',15) }}</a>
+    {% endfor %}
+  </nav>
 </section>
 <script src="{{ url_for('static', filename='conversion.js') }}" defer></script>
 {% endblock %}

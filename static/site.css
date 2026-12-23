@@ -154,3 +154,7 @@ select{display:block;margin-top:6px;padding:0 12px;width:100%;background:var(--s
  *,*::before,*::after{transition:none!important;animation:none!important}
  .tool-card:hover,.tool-card:focus-visible{transform:none}
 }
+.related{display:flex;flex-wrap:wrap;height:auto;gap:0 24px;border-top:1px solid var(--edge);margin-top:38px;padding-top:24px}
+.related h2{width:100%;font-size:20px;letter-spacing:-.04em}
+.related a{display:inline-flex;align-items:center;gap:5px;min-height:44px;color:var(--accent);font-weight:650}
+.related a:hover{text-decoration:underline}

@@ -6,6 +6,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} | MyFiles24</title>
   <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:site_name" content="MyFiles24">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ title }} | MyFiles24">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ home_url }}static/MyFiles24.png">
+  <meta name="twitter:card" content="summary">
+  {% set schema = {"@context": "https://schema.org", "name": title, "url": canonical, "description": description} %}
+  {% if tool is defined %}
+    {% set schema = dict(schema, **{"@type": "WebApplication", "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any", "isAccessibleForFree": true,
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}) %}
+  {% elif request.endpoint == "home" %}
+    {% set schema = dict(schema, **{"@type": "WebSite", "name": "MyFiles24"}) %}
+  {% else %}
+    {% set schema = dict(schema, **{"@type": "WebPage"}) %}
+  {% endif %}
+  <script type="application/ld+json">{{ schema|tojson }}</script>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='dm-sans.woff2') }}" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">

@@ -7,9 +7,10 @@ import zipfile
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pymupdf
-from flask import Flask, render_template, request, send_file, send_from_directory
+from flask import Flask, render_template, request, send_file, url_for, Response
 from flask_compress import Compress
 from catalog import TOOLS, BY_ENDPOINT
 from limits import configure, check_rate
@@ -28,6 +29,7 @@ app = Flask(__name__)
 Compress(app)
 app.config.update(TOOL_NAME="MyFiles24", MAX_FORM_PARTS=105, MAX_CONTENT_LENGTH=41 * 1024 * 1024)
 configure(app)
+app.config["SITE_URL"] = os.getenv("SITE_URL", "https://mf-24.onrender.com").rstrip("/")
 
 MIB = 1024 * 1024
 MAX_PIXELS = 24_000_000
@@ -40,9 +42,19 @@ IMAGE_FORMATS = {
 }
 
 
+def public_url(endpoint):
+    return app.config["SITE_URL"] + url_for(endpoint)
+
+
 @app.context_processor
 def inject_globals():
-    return {"tools": TOOLS, "tool_name": app.config["TOOL_NAME"], "current_year": datetime.now().year}
+    return {
+        "tools": TOOLS,
+        "tool_name": app.config["TOOL_NAME"],
+        "current_year": datetime.now().year,
+        "canonical": public_url(request.endpoint),
+        "home_url": public_url("home"),
+    }
 
 
 @app.after_request
@@ -51,6 +63,8 @@ def response_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    if request.endpoint == "health" or request.method == "POST":
+        response.headers["X-Robots-Tag"] = "noindex"
     if request.method == "POST":
         response.cache_control.no_store = True
     return response
@@ -76,14 +90,22 @@ def terms():
     return render_template("terms.html")
 
 
-@app.route("/sitemap.xml")
+@app.get("/sitemap.xml")
 def sitemap():
-    return send_file("static/sitemap.xml", mimetype="application/xml")
+    root = ElementTree.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for endpoint in ["home", *(tool.endpoint for tool in TOOLS), "privacy", "terms"]:
+        entry = ElementTree.SubElement(root, "url")
+        ElementTree.SubElement(entry, "loc").text = public_url(endpoint)
+    return Response(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True),
+                    mimetype="application/xml")
 
 
-@app.route("/robots.txt")
+@app.get("/robots.txt")
 def robots():
-    return send_from_directory(app.static_folder, "robots.txt", mimetype="text/plain")
+    return Response(
+        f"User-agent: *\nAllow: /\n\nSitemap: {public_url('sitemap')}\n",
+        mimetype="text/plain",
+    )
 
 
 class InvalidUpload(Exception):
