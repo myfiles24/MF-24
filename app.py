@@ -13,7 +13,7 @@ import pymupdf
 from flask import Flask, render_template, request, send_file, url_for, Response
 from flask_compress import Compress
 from catalog import TOOLS, BY_ENDPOINT
-from limits import configure, check_rate
+from limits import configure, check_rate, check_storage
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from pypdf import PdfReader, PdfWriter
@@ -126,7 +126,7 @@ def conversion(field, limit_mb, minimum=1):
                     limit_mb=limit_mb, field=field, minimum=minimum,
                 )
 
-            rejection = check_rate()
+            rejection = check_storage(limit_mb, MAX_OUTPUT // MIB) or check_rate()
             if rejection:
                 return rejection
             # Allow multipart headers in addition to the advertised combined file limit.

@@ -1,4 +1,5 @@
 """Single-instance request accounting shared by all local Gunicorn workers."""
+import json
 import math
 import os
 import shutil
@@ -8,7 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from flask import current_app, request
+from flask import current_app, g, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 
@@ -19,6 +20,7 @@ def configure(app):
         raise RuntimeError("Expected a private MF24 work directory")
     app.config.update(
         JOB_ROOT=root,
+        DISK_RESERVE_MIB=max(0, int(os.getenv("DISK_RESERVE_MIB", "128"))),
         CONVERSIONS_PER_MINUTE=int(os.getenv("CONVERSIONS_PER_MINUTE", "30")),
     )
     # Only trust forwarding headers behind a known number of controlled proxies.
@@ -26,6 +28,46 @@ def configure(app):
     if hops > 0:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=0)
     clear_abandoned_jobs(root)
+    app.after_request(record_conversion)
+    print(json.dumps({"event": "mf24_storage", "temp_free_mib": free_mib(root)}), flush=True)
+
+
+def free_mib(root):
+    try:
+        return shutil.disk_usage(root).free // (1024 * 1024)
+    except OSError:
+        return None
+
+
+def check_storage(upload_limit_mib, output_limit_mib):
+    """Check before Werkzeug spools the request. Concurrent jobs can still use disk."""
+    root = current_app.config["JOB_ROOT"]
+    clear_abandoned_jobs(root)
+    available = free_mib(root)
+    g.conversion_start = time.monotonic()
+    g.free_before = available
+    # Allow for a spooled upload, a second input copy and the result.
+    needed = current_app.config["DISK_RESERVE_MIB"] + 2 * upload_limit_mib + output_limit_mib
+    if available is None or available < needed:
+        return {"error": "Temporary storage is busy. Please try again shortly."}, 503, {
+            "Retry-After": "60"
+        }
+    return None
+
+
+def record_conversion(response):
+    if hasattr(g, "conversion_start"):
+        print(json.dumps({
+            "event": "mf24_conversion",
+            "tool": request.endpoint,
+            "status": response.status_code,
+            "elapsed_ms": round((time.monotonic() - g.conversion_start) * 1000),
+            "request_bytes": request.content_length,
+            "response_bytes": response.content_length,
+            "free_before_mib": g.free_before,
+            "free_at_response_mib": free_mib(current_app.config["JOB_ROOT"]),
+        }), flush=True)
+    return response
 
 
 def clear_abandoned_jobs(root):
@@ -63,5 +105,4 @@ def check_rate():
     except sqlite3.Error:
         current_app.logger.exception("Request counter unavailable")
         return {"error": "Server busy. Please retry shortly."}, 503, {"Retry-After": "5"}
-    clear_abandoned_jobs(root)
     return None

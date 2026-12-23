@@ -76,3 +76,19 @@ dashboard runtime. A newly pushed Blueprint does not guarantee a runtime switch.
    Tesseract packages separately. The direct pins do not freeze transitive
    packages or the Docker base. The self-hosted variable font comes from
    @fontsource-variable/dm-sans 5.3.1 under the included SIL license.
+
+## Temporary disk monitoring
+
+In the private Render service logs, filter for `mf24_storage` to see free MiB
+on the temporary filesystem at worker startup. For conversion requests,
+`mf24_conversion` shows space before parsing and at response creation, elapsed
+time and request/response byte counts. These are snapshots, not peak space,
+a guaranteed quota or remaining monthly transfer. Open downloads can continue
+using disk until the browser finishes receiving the file. No file names or
+contents are included in those events.
+
+The service checks space before parsing uploads. It allows for the upload
+and its working copy, the 96 MiB result limit and a 128 MiB safety margin
+(adjustable with DISK_RESERVE_MIB). Low or unknown space returns HTTP 503
+with Retry-After. This is a per-job check, not a reservation across concurrent
+workers. Keep one synchronous worker until measurements support more.
