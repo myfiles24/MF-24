@@ -48,7 +48,10 @@
 <rect x="19" y="23" width="27" height="22" rx="3" fill="#fff"/>
 <circle cx="26" cy="29.5" r="2.4" fill="#ffce58"/>
 <path d="m19 40 8-5 5 4 7-9 7 9v3q0 3-3 3H22q-3 0-3-3Z" fill="#5bcba2"/>
-{% if key == 'image-to-pdf' %}<path d="M21 51h17"/>
+{% if key == 'resize-image' %}<path d="M37 56l19-19m-8 0h8v8m-19 3v8h8" stroke-width="3"/>
+{% elif key == 'rotate-image' %}<path d="M39 53a10 10 0 1 0 1-13l-4 3m0-8v8h8" stroke-width="3"/>
+{% elif key == 'watermark-image' %}<circle cx="46" cy="46" r="12" fill="white"/><path d="M50 42a5.8 5.8 0 1 0 0 8"/>
+{% elif key == 'image-to-pdf' %}<path d="M21 51h17"/>
 {% elif key == 'image-to-image' %}<path d="M36 48h23l-5-5m4 13H35l5 5" stroke-width="3"/>
 {% elif key == 'pdf-to-images' %}<path d="M54 29v12m-6-6h12M7 14v6m-3-3h6"/>
 {% else %}<circle cx="47" cy="47" r="13" fill="white"/><path d="M39 47h6l-3-3m3 3-3 3m13-3h-6l3-3m-3 3 3 3"/>{% endif %}

@@ -61,6 +61,12 @@ def response_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    tool = BY_ENDPOINT.get(request.endpoint)
+    if tool and tool.local:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; connect-src 'none'; form-action 'none'; "
+            "object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        )
     if request.endpoint == "health" or request.method == "POST":
         response.headers["X-Robots-Tag"] = "noindex"
     if request.method == "POST":
@@ -76,6 +82,15 @@ def health():
 @app.route("/")
 def home():
     return render_template("home_page.html")
+
+
+def browser_tool():
+    return render_template("editor.html", tool=BY_ENDPOINT[request.endpoint])
+
+
+for item in TOOLS:
+    if item.local:
+        app.add_url_rule("/" + item.slug, item.endpoint, browser_tool, methods=["GET"])
 
 
 @app.route("/privacy")

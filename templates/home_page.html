@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set title = "Free PDF and Image Tools" %}
-{% set description = "Merge, split or compress PDFs, convert PDF to Word, and compress images with nine free browser tools. No account required." %}
+{% set description = "Merge, split or compress PDFs, convert PDF to Word, and compress images with twelve free tools. No account required." %}
 {% block content %}
 <section class="hero">
   <svg class="plane" aria-hidden="true" viewBox="0 0 220 145" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -47,7 +47,7 @@
     {% for item in tools %}
     <a class="tool-card" data-type="{{ item.category }}" href="{{ url_for(item.endpoint) }}">
       {{ document(item) }}
-      <div><h2>{{ item.name }}</h2><p>{{ item.description }}</p></div>
+      <div><h2>{{ item.name }}</h2><p>{{ item.description }}</p>{% if item.local %}<span class="local-tag">{{ icon("shield",15) }}On device</span>{% endif %}</div>
       {{ icon("arrow",19) }}
     </a>
     {% endfor %}

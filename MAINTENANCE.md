@@ -16,14 +16,14 @@ dashboard runtime. A newly pushed Blueprint does not guarantee a runtime switch.
   absent. Scans require Tesseract. Use Docker for full feature parity.
 - Run `python scripts/verify_release.py` from the checked-out release to compare
   public routes and assets. The script makes read-only requests.
-- Verify HTTP 200 at /healthz, the new home page and all nine forms. Test
+- Verify HTTP 200 at /healthz, the new home page and all nine server forms and the three on-device editors. Test
   downloads using synthetic data, including a document with real text and a
   scan. Test a failed upload followed by a successful one. If the release
   fails, use the last healthy Render deploy and inspect the build logs before
   deploying again.
 - SITE_URL controls canonical URLs, the sitemap and social metadata. Keep the
   default unless the production domain moves. Check /robots.txt and /sitemap.xml
-  after deployment. The sitemap contains all twelve public pages. Use the
+  after deployment. The sitemap contains all fifteen public pages. Use the
   verified Search Console property to submit the sitemap and inspect coverage.
   Search engines determine crawl timing and indexing.
 

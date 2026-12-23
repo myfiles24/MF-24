@@ -9,6 +9,7 @@ class Tool:
     button: str
     detail: str
     color: str
+    local: bool = False
 
     @property
     def endpoint(self):
@@ -16,7 +17,7 @@ class Tool:
 
     @property
     def category(self):
-        return "image" if self.slug.startswith("image") or self.slug == "compress-image" else "pdf"
+        return "image" if self.local or self.slug.startswith("image") or self.slug == "compress-image" else "pdf"
 
 
 TOOLS = [
@@ -38,5 +39,11 @@ TOOLS = [
          "Convert a single image. Animated images use the first frame. Transparent areas turn white in JPG.", "#ffa9c7"),
     Tool("pdf-to-zip", "PDF to ZIP", "Bundle PDF files into one ZIP archive.", "Create ZIP",
          "Keep your PDFs separate in one download. ZIP packaging keeps the original file contents intact.", "#ffc961"),
+    Tool("resize-image", "Resize Image", "Change image dimensions in pixels.", "Download image",
+         "Set the width or height. Keep proportions on to avoid stretching.", "#89dfcd", local=True),
+    Tool("rotate-image", "Rotate Image", "Turn a photo left, right or upside down.", "Download image",
+         "Rotate in 90° steps. The preview shows how the downloaded image will look.", "#ffa384", local=True),
+    Tool("watermark-image", "Watermark Image", "Add a name or credit to your photo.", "Download image",
+         "Enter a short credit, choose a position and adjust its opacity.", "#c4a8ff", local=True),
 ]
 BY_ENDPOINT = {tool.endpoint: tool for tool in TOOLS}

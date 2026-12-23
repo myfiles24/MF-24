@@ -38,7 +38,7 @@
     gtag('js', new Date());
     gtag('config', 'G-LV5C0G3K6F');
   </script>
-  {% else %}
+  {% elif tool is not defined or not tool.local %}
   <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
   new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
   j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
@@ -62,9 +62,9 @@
   <form method="dialog"><button aria-label="Close" class="round">{{ icon("close") }}</button></form>
   <h2 id="guide-title">How it works</h2>
   <ol>
-    <li><b>Choose a tool.</b> Search by task or select the type of file you want to upload.</li>
-    <li><b>Add your files.</b> Pick them from your device or drop them into the upload area. Check the total size limit.</li>
-    <li><b>Start the conversion.</b> Keep this tab open. Your browser downloads the result when it’s ready.</li>
+    <li><b>Choose a tool.</b> Search by task or filter by file type. Tools marked “On device” work without uploading your file.</li>
+    <li><b>Add your files.</b> Pick them from your device or drop them into the file area. Check the total size limit.</li>
+    <li><b>Start the conversion.</b> Keep this tab open. On-device tools let you preview edits before downloading.</li>
   </ol>
   <a class="action" href="{{ url_for('home') }}#tools">Browse all tools</a>
 </dialog>

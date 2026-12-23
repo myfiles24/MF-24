@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>MyFiles24 · Monthly cost planner</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:980px;margin:auto;padding:clamp(18px,5vw,50px);background:#f9f8f4;color:#19223b;font:16px/1.52 system-ui,sans-serif}
+h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.055em;line-height:1.12;margin:8px 0}
+h2{font-size:21px;letter-spacing:-.025em;margin:28px 0 14px}
+p{margin:10px 0;color:#45516b}
+a,strong{color:#274ac7}
+section,form{background:white;padding:20px;border:1px solid #deded9;border-radius:18px;margin:18px 0}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;align-items:end}
+input,button{font:inherit;border:1px solid #bcc4d1;padding:10px 12px;border-radius:10px;width:100%;min-height:45px}
+label{font-size:.9rem;font-weight:600}
+input{margin-top:5px;display:block}
+button{background:#19223b;color:white;cursor:pointer}
+:focus-visible{outline:3px solid #3558dd;outline-offset:3px}
+section{background:#e9efff;border-color:#cfdbff}
+meter{width:100%;height:24px;accent-color:#3151cf}
+table{background:white;width:100%;border-collapse:collapse;text-align:left;font-size:15px}
+th,td{padding:12px;border-bottom:1px solid #dfe3ea;vertical-align:top}
+thead{background:#19223b;color:white}
+th:last-child,td:last-child{text-align:right;white-space:nowrap}
+td:last-child{font-weight:700}
+small{color:#45516b;display:block;margin-top:12px}
+[hidden]{display:none}
+@media(max-width:560px){th,td{padding:9px;font-size:13px}form{grid-template-columns:1fr 1fr;padding:14px;gap:12px}label{font-size:13px}td:first-child{overflow-wrap:anywhere}button{font-size:14px}}
+</style>
+<strong>MyFiles24 / Planning</strong>
+<h1>What would a month cost?</h1>
+<p>Change the example workload to compare server downloads, computing and temporary file storage. This page runs offline. It has no connection to your billing account.</p>
+<p><b>Render Hobby</b> · 750 free web instance hours and 5 GB of outbound traffic per month, shared across the workspace. Temporary disk space is a separate limit.</p>
+<form id="inputs">
+<label>Monthly jobs<input id="jobs" type="number" min="0" step="1" value="1000" required></label>
+<label>Jobs on device (%)<input id="local" type="number" min="0" max="100" step="any" value="50" required></label>
+<label>Average result (MB)<input id="result" type="number" min="0" step="any" value="5" required></label>
+<label>Other traffic (GB)<input id="site" type="number" min="0" step="any" value="0.5" required></label>
+<label>Billable storage (GB-month)<input id="storage" type="number" min="0" step="any" value="10" required></label>
+<label>Average RAM (GB)<input id="ram" type="number" min="0" step="any" value="0.5" required></label>
+<label>Average CPU (vCPU)<input id="cpu" type="number" min="0" step="any" value="0.1" required></label>
+<button type="reset">Reset example</button>
+</form>
+<p id="invalid" hidden role="alert">Enter nonnegative values, a whole job count and a percentage from 0 to 100.</p>
+<main id="output" aria-live="polite">
+<section>
+<strong id="usage"></strong>
+<meter id="traffic" aria-label="Render bandwidth used" min="0" max="5"></meter>
+<p id="advice"></p>
+<p id="savings"></p>
+</section>
+<h2>Server options · USD per month</h2>
+<table>
+<thead><tr><th>Provider</th><th>Model</th><th>Estimate</th></tr></thead>
+<tbody>
+<tr><td><a href="https://render.com/pricing">Render Free</a></td><td>One service, within the 750 hours and other quotas</td><td id="free"></td></tr>
+<tr><td>Render paid</td><td>512 MB, $7 plus eligible bandwidth over 5 GB at $0.15/GB</td><td id="paid"></td></tr>
+<tr><td><a href="https://railway.com/pricing">Railway Hobby</a></td><td>$5 minimum including usage. RAM at $10/GB-month, CPU at $20/vCPU-month, outbound at $0.05/GB</td><td id="rail"></td></tr>
+<tr><td><a href="https://www.digitalocean.com/pricing/droplets">DigitalOcean</a></td><td>Self-managed Basic Regular 1 vCPU, 1 GiB or 2 GiB RAM. Base price only.</td><td>$6 / $12</td></tr>
+</tbody></table>
+<small>One month of compute. Railway assumes a 30-day average. Fixed plans do not automatically scale to fit the specified RAM or CPU. Two free Render web services running all 31 days would share 1,488 hours of demand against 750 included. A background worker requires a separate compute plan.</small>
+<h2>Optional storage · USD per month</h2>
+<table>
+<thead><tr><th>Provider</th><th>Storage model</th><th>Estimate</th></tr></thead>
+<tbody>
+<tr><td><a href="https://developers.cloudflare.com/r2/pricing/">Cloudflare R2</a></td><td>Standard, 10 GB-month included, $0.015 per extra GB-month, free direct egress</td><td id="r2"></td></tr>
+<tr><td><a href="https://aws.amazon.com/s3/pricing/">AWS S3</a></td><td>Standard, US East (N. Virginia), first tier $0.023 per GB-month</td><td id="s3"></td></tr>
+<tr><td><a href="https://www.digitalocean.com/pricing/spaces-object-storage">DigitalOcean Spaces</a></td><td>$5 includes 250 GiB and 1 TiB outbound, extra storage $0.02/GiB-month</td><td id="spaces"></td></tr>
+<tr><td><a href="https://supabase.com/pricing">Supabase</a></td><td>Free includes 1 GB storage and 5 GB uncached transfer. Pro starts at $25 with 100 GB storage.</td><td id="supa"></td></tr>
+</tbody></table>
+<small>Storage estimates exclude operations, transfer fees and taxes. The input represents provider-billed storage, not the sum of all uploads. Units differ between providers. R2 uses daily peak storage. Its free monthly operation allowances include 1 million Class A and 10 million Class B operations.</small>
+</main>
+<h2>How to read these numbers</h2>
+<p>Example inputs are hypothetical. The traffic model assumes one download per server job, plus other site traffic. For output sent from Render to a bucket, Render can still meter those bytes. Object storage alone does not eliminate server transfer charges or temporary disk use.</p>
+<p>Planning rates from <a href="https://www.npmjs.com/package/@77eggs/pricing-packs/v/1.5.0">@77eggs/pricing-packs 1.5.0</a>, December 2026 reference schedule. Provider pages were inaccessible during research. Confirm terms before ordering. The model lists a future R2 rate of $0.0185 per extra GB-month for new pay-as-you-go subscriptions starting January 2027. No purchases or account changes occur here.</p>
+<script>
+const byId = id => document.getElementById(id);
+const write = (id, value) => byId(id).textContent = value;
+const number = id => byId(id).valueAsNumber;
+const usd = v => "$" + v.toFixed(2);
+function recalculate() {
+  const ok = byId("inputs").checkValidity();
+  byId("invalid").hidden = ok;
+  byId("output").hidden = !ok;
+  if (!ok) return;
+  const volume = number("jobs") * number("result") / 1000;
+  const saved = volume * number("local") / 100;
+  const usage = volume - saved + number("site");
+  const stored = number("storage");
+  write("usage", usage.toFixed(3) + " GB of 5 GB included outbound traffic");
+  byId("traffic").value = Math.min(5, usage);
+  write("advice", usage <= 5 ? (5 - usage).toFixed(3) + " GB left in this example." :
+    (usage - 5).toFixed(3) + " GB above the allowance. Without billing, service may be interrupted.");
+  write("savings", saved.toFixed(3) + " GB of result downloads avoided by editing on device.");
+  write("free", usage <= 5 ? "$0" : "Over limit");
+  write("paid", usd(7 + 0.15 * Math.max(0, usage - 5)));
+  write("rail", usd(Math.max(5, 10 * number("ram") + 20 * number("cpu") + usage * 0.05)));
+  write("r2", usd(Math.max(0, Math.ceil(stored) - 10) * 0.015));
+  write("s3", stored <= 51200 ? usd(stored * 0.023) : "Check tiers");
+  write("spaces", usd(5 + Math.max(0, stored - 250) * 0.02));
+  write("supa", stored <= 1 ? "$0" : usd(25 + 0.0213 * Math.max(0, stored - 100)));
+}
+byId("inputs").addEventListener("input", recalculate);
+byId("inputs").addEventListener("submit", e => e.preventDefault());
+byId("inputs").addEventListener("reset", () => setTimeout(recalculate, 0));
+recalculate();
+</script>
+</html>

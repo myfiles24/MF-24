@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set title = tool.name ~ " Online Without Uploading" %}
+{% set description = tool.description ~ " Edit in your browser and save as JPG or PNG. Your file stays on your device." %}
+{% block content %}
+<section class="workspace">
+  <a class="back" href="{{ url_for('home') }}#tools">{{ icon('back',18) }}All tools</a>
+  <div class="intro">{{ document(tool) }}<h1>{{ tool.name }}</h1><p>{{ tool.description }}</p></div>
+  <div class="conversion-form" id="editor" data-tool="{{ tool.slug }}">
+    <p class="local-tag">{{ icon("shield",18) }}On device · No upload</p>
+    <noscript>This editor needs JavaScript to run on your device.</noscript>
+    <label id="drop-area">
+      <input id="source" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose an image">
+      {{ icon('image',30) }}
+      <span><b>Choose an image</b> or drag and drop here</span>
+      <small>JPG, PNG or WebP · Up to 20 MiB and 16 megapixels</small>
+    </label>
+    <p id="file-chosen"></p>
+    <div id="preview" hidden>
+      <canvas aria-label="Image preview"></canvas>
+      <p id="dimensions" aria-live="polite"></p>
+      {% if tool.slug == 'resize-image' %}
+      <div class="options">
+        <label>Width (px)<input id="width" type="number" min="1" max="8192" required></label>
+        <label>Height (px)<input id="height" type="number" min="1" max="8192" required></label>
+      </div>
+      <label class="lock"><input id="ratio" type="checkbox" checked> Keep proportions</label>
+      {% elif tool.slug == 'rotate-image' %}
+      <div class="options">
+        <label>Rotation<select id="angle">
+          <option value="90">90° clockwise</option>
+          <option value="-90">90° counterclockwise</option>
+          <option value="180">180° upside down</option>
+        </select></label>
+      </div>
+      {% else %}
+      <div class="options">
+        <label>Watermark text<input id="credit" type="text" maxlength="80" placeholder="Your name or credit" autocomplete="off"></label>
+        <label>Position<select id="position">
+          <option value="right">Bottom right</option><option value="center">Center</option><option value="left">Bottom left</option>
+        </select></label>
+      </div>
+      <label class="lock">Opacity <input type="range" id="opacity" min="10" max="100" value="85"></label>
+      {% endif %}
+      <div class="options">
+        <label>Save as<select id="type"><option value="png">PNG</option><option value="jpeg">JPG · white background</option></select></label>
+      </div>
+      <p class="hint">{{ tool.detail }} Animated images use the first frame.</p>
+      <button class="action" id="save" type="button" disabled>{{ tool.button }}{{ icon("arrow",18) }}</button>
+    </div>
+    <div class="conversion-status" role="status" aria-live="polite"></div>
+  </div>
+</section>
+<script src="{{ url_for('static', filename='editor.js') }}" defer></script>
+{% endblock %}

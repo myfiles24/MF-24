@@ -158,3 +158,12 @@ select{display:block;margin-top:6px;padding:0 12px;width:100%;background:var(--s
 .related h2{width:100%;font-size:20px;letter-spacing:-.04em}
 .related a{display:inline-flex;align-items:center;gap:5px;min-height:44px;color:var(--accent);font-weight:650}
 .related a:hover{text-decoration:underline}
+.local-tag{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--accent);margin-top:9px}
+#editor>.local-tag{margin:0 0 15px}
+#preview canvas{display:block;margin:20px auto 0;max-height:320px;max-width:100%;height:auto;background:var(--paper)}
+#dimensions{text-align:center;font-size:14px;color:var(--secondary);margin-top:8px}
+#editor .options input{display:block;width:100%;margin-top:6px;border:1px solid var(--edge);background:var(--surface);border-radius:10px;padding:0 12px;height:48px;font-weight:500}
+.lock{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;cursor:pointer}
+.lock input{height:44px;margin:0;accent-color:var(--button)}
+.lock input[type=checkbox]{width:20px}
+.lock input[type=range]{flex:1;min-width:0}

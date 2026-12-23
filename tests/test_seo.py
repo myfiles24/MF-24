@@ -52,8 +52,8 @@ class SearchTests(unittest.TestCase):
             self.assertIn(f"Sitemap: {base}/sitemap.xml", robots)
             xml = ElementTree.fromstring(client.get("/sitemap.xml").data)
             urls = [loc.text for loc in xml.findall(".//{*}loc")]
-            self.assertEqual(len(set(urls)), 12)
-            self.assertEqual(len(urls), 12)
+            self.assertEqual(len(set(urls)), 15)
+            self.assertEqual(len(urls), 15)
             home = Metadata(client.get("/").text)
             self.assertIn("google-site-verification", home.meta)
             titles = set()
@@ -72,6 +72,19 @@ class SearchTests(unittest.TestCase):
                     self.assertEqual(page.canonical, [url])
                     self.assertEqual(page.meta["og:url"], url)
                     self.assertEqual(json.loads(page.schema)["url"], url)
-            self.assertEqual(len(titles), 12)
-            self.assertEqual(len(descriptions), 12)
+            self.assertEqual(len(titles), 15)
+            self.assertEqual(len(descriptions), 15)
             self.assertEqual(client.get("/healthz").headers["X-Robots-Tag"], "noindex")
+
+    def test_device_tools_are_read_only(self):
+        client = app.test_client()
+        for slug in ("resize-image", "rotate-image", "watermark-image"):
+            with self.subTest(slug=slug):
+                response = client.get("/" + slug)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("connect-src 'none'", response.headers["Content-Security-Policy"])
+                self.assertIn("form-action 'none'", response.headers["Content-Security-Policy"])
+                self.assertIn("editor.js", response.text)
+                self.assertNotIn("googletagmanager", response.text)
+                self.assertNotIn("conversion.js", response.text)
+                self.assertEqual(client.post("/" + slug).status_code, 405)
