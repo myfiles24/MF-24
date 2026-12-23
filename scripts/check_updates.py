@@ -1,4 +1,4 @@
-"""Read public registry metadata without installing packages or changing pins."""
+"""Read PyPI metadata without installing packages or changing pins."""
 
 import json
 import sys

@@ -22,8 +22,6 @@ from werkzeug.utils import secure_filename
 
 register_heif_opener()
 GHOSTSCRIPT_PATH = shutil.which("gs")
-if not GHOSTSCRIPT_PATH:
-    raise RuntimeError("Ghostscript binary 'gs' not found on the system PATH.")
 
 app = Flask(__name__)
 Compress(app)
@@ -297,6 +295,16 @@ def compress_pdf_tool(files, directory):
     source = save_pdf(files[0], directory)
     name = secure_filename(Path(files[0].filename).stem)[:120] or "document"
     output = directory / f"MyFiles24_compressed_{name}.pdf"
+    # Native Python services may lack the system executable included in Docker.
+    if not GHOSTSCRIPT_PATH:
+        dpi, quality_level = {
+            "/prepress": (300, 95), "/printer": (220, 85),
+            "/ebook": (150, 75), "/screen": (96, 60),
+        }[preset]
+        with pymupdf.open(source) as doc:
+            doc.rewrite_images(dpi_threshold=dpi * 3 // 2, dpi_target=dpi, quality=quality_level)
+            doc.save(output, garbage=3, deflate=True, use_objstms=1)
+        return output
     result = subprocess.run([
         GHOSTSCRIPT_PATH, "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.4",
         f"-dPDFSETTINGS={preset}", "-dNOPAUSE", "-dQUIET", "-dBATCH",

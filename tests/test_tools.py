@@ -124,7 +124,9 @@ class ConversionTests(ConversionCase):
     def test_timeout_cleans_files(self):
         with tempfile.TemporaryDirectory() as root, patch("tempfile.tempdir", root):
             upload = pdf()
-            with patch("app.subprocess.run", side_effect=subprocess.TimeoutExpired("gs", 30)):
+            with patch("app.GHOSTSCRIPT_PATH", "gs"), patch(
+                "app.subprocess.run", side_effect=subprocess.TimeoutExpired("gs", 30)
+            ):
                 with self.client.post("/compress-pdf", data={"pdf_file": upload}) as response:
                     self.assertEqual(response.status_code, 504)
             self.assertEqual(list(app.config["JOB_ROOT"].glob("job-*")), [])
@@ -183,3 +185,9 @@ class ConversionTests(ConversionCase):
         self.assertEqual(result.headers["X-Content-Type-Options"], "nosniff")
         result = self.client.post("/image-to-image", data={"image_file": image(), "extra": pdf()})
         self.assertEqual(result.status_code, 400)
+
+    def test_native_pdf_compression(self):
+        with patch("app.GHOSTSCRIPT_PATH", None):
+            result = self.download("/compress-pdf", pdf_file=pdf("Portable"))
+        with pymupdf.open(stream=result) as doc:
+            self.assertIn("Portable", doc[0].get_text())

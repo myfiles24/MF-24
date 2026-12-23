@@ -1,63 +1,78 @@
-# Review and maintenance notes
+# Operations and maintenance
 
-## Findings and changes
+## Release on Render
 
-| Area | Observed behavior | Change and verification |
-| --- | --- | --- |
-| File handling | Bad compression values and unreadable PDFs could cause HTTP 500. Image-to-PDF silently skipped bad images. Limits shown in the UI were missing on the server. | Validate inputs before returning a download. Invalid batches fail as a whole. Tests check 400, 413 and timeout responses. |
-| Temporary files | Many error paths skipped cleanup. | Each conversion owns a temporary directory. The timeout test checks for leftover files. Downloads use an open file descriptor on Linux. |
-| PDF-to-Word | LibreOffice returned a DOCX containing unreadable PDF bytes on a text sample. | Use pdf2docx directly. The test reads actual DOCX paragraph text. Scans still require separate OCR and complex layouts need visual testing. |
-| PDF output | The A4 pixel dimensions were saved at the wrong resolution. Merge wrote the PDF twice. ZIP entries with identical names collided. | Use PDF page dimensions in points, one merge pass and unique filenames. Tests inspect geometry, page order and contents. |
-| Progress and sessions | A process-local dictionary held session entries indefinitely. Failed requests could keep polling. A signing key was embedded in source. | Removed the session dependency and the internal /progress endpoint. Each form tracks its own upload, processing state and download. There is no estimated conversion percentage. |
-| Frontend | Repeated handlers diverged across pages. The external static script referenced nonexistent icons through unevaluated Jinja expressions. | One same-origin conversion script handles all forms. The separate static repository uses text fallback labels. |
-| Deployment | The Python deployment relied on a buildpack with CRLF scripts and missing executable bits. It did not provide the required gs command. The Docker entrypoint ignored PORT. | Use Docker with system Ghostscript, a non-root user and configurable port. The separate buildpack now uses executable LF scripts and checks the supplied build directory. |
+The intended production address is https://mf-24.onrender.com. Render watches
+the GitHub main branch. Check the deployed commit and runtime in the Render
+dashboard after each release. The Blueprint uses Docker with Ghostscript,
+Tesseract and English OCR data. Existing native Python services may keep their
+dashboard runtime. A newly pushed Blueprint does not guarantee a runtime switch.
 
-## Compatibility and rollout
+- The container binds to the assigned PORT and runs as a non-root user. Use
+  synchronous Gunicorn workers. The default is one worker, a 120-second timeout
+  and recycling after 200–220 requests. Increase WEB_CONCURRENCY only after
+  measuring peak memory on real documents. PDF rendering is not thread-safe.
+- Native Python deployments use PyMuPDF for compression if Ghostscript is
+  absent. Scans require Tesseract. Use Docker for full feature parity.
+- Run `python scripts/verify_release.py` from the checked-out release to compare
+  public routes and assets. The script makes read-only requests.
+- Verify HTTP 200 at /healthz, the new home page and all nine forms. Test
+  downloads using synthetic data, including a document with real text and a
+  scan. Test a failed upload followed by a successful one. If the release
+  fails, use the last healthy Render deploy and inspect the build logs before
+  deploying again.
+- SITE_URL controls canonical URLs, the sitemap and social metadata. Keep the
+  default unless the production domain moves. Check /robots.txt and /sitemap.xml
+  after deployment. The sitemap contains all twelve public pages. Use the
+  verified Search Console property to submit the sitemap and inspect coverage.
+  Search engines determine crawl timing and indexing.
 
-- Upload limits apply to all uploaded files combined. PDF-to-Word accepts 12 MiB,
-  PDF compression and image-to-PDF 15 MiB, PDF-to-ZIP 40 MiB and the rest 20 MiB.
-  Limits include 105 multipart parts, 500 pages per PDF or merged output and
-  40 megapixels per image or rendered page. Password-protected PDFs are rejected.
-  Review these defaults against actual traffic and memory budgets.
-- The conversion routes still return attachments on success. Clients should read
-  the JSON error on failure. Update any external client polling `/progress`.
-  Discard the former signing key wherever it was reused. Source history retains it.
-- Review the [Render Blueprint](https://render.com/docs/blueprint-spec) before
-  rollout. Confirm the existing service can use Docker or stage a separate Docker
-  service first. Verify the assigned port, domain, health check, upload size limits
-  and rollback path. Preserve the previous service until the new one passes checks.
-- Run the tests and check all nine forms with normal and invalid inputs. Test
-  multi-page Word files, large PDFs and mobile downloads on staging. Check both
-  memory and temporary disk usage. Request and pixel caps do not bound total
-  conversion work or prevent orphan files after a forced worker termination.
-- The external CSS and icons still use jsDelivr's moving main branch. Publish
-  static changes separately. Prefer a versioned static release after validating
-  cache behavior. Confirm the production hostname before reconciling the sitemap,
-  robots file and mixed canonical URLs.
+## Safety and compatibility
 
-## Keeping up with releases
+- The default rate limit is 30 conversion attempts per network address in
+  a rolling minute. The counter is shared by workers in one Linux instance
+  through a private SQLite file. Expired rows are deleted on the next attempt.
+  Replicas have separate counters. Configure CONVERSIONS_PER_MINUTE for the
+  expected load. A reverse proxy may group users under a single address.
+  Set TRUSTED_PROXY_HOPS only after verifying the number of trusted forwarding
+  proxies and restricting direct access. Unverified forwarding headers are
+  ignored by default.
+- Upload sizes apply to all files in a request combined. PDF-to-Word accepts
+  12 MiB, PDF compression and image-to-PDF 15 MiB, PDF-to-ZIP 40 MiB and
+  other routes 20 MiB. Limits include 105 multipart parts, 500 pages per PDF
+  or merged result, 24 megapixels per image or rendered page, 120 megapixels
+  per image batch or PDF render job and 96 MiB per download. These checks are
+  not a hard cap on peak memory or disk usage. Monitor both under load.
+- Job directories are removed on success and failure. A forced worker exit
+  may leave a directory behind. The server clears abandoned job directories
+  older than one hour at startup and on subsequent permitted conversions.
+  Downloads rely on Linux open file semantics.
+- Word conversions accept 60 pages including up to 10 scanned pages. English OCR
+  runs on image pages without extracted text. Mixed documents use editable
+  text in page order. The automatic layout path checks extracted words and
+  falls back to text if the layout engine loses content. Layout, diagrams,
+  tables, handwritten scans and text inside pictures are not guaranteed.
+- Conversion failures return JSON errors. The frontend displays upload progress
+  and an indeterminate processing state. Retire clients that poll /progress.
+  The app no longer uses sessions. Discard the old signing key if reused elsewhere.
 
-1. Run `python scripts/check_updates.py` weekly. It checks direct pins against
-   [PyPI](https://pypi.org/) and [npm](https://www.npmjs.com/package/bootstrap).
-   A difference calls for review. A failed lookup returns a nonzero exit code.
-   The check does not install software or check advisories. For Python's
-   transitive dependencies also review `python -m pip list --outdated` in a clean
-   environment. Rebuild regularly with a refreshed base image for OS updates.
-2. Merge the Dependabot configuration on the default branch to request weekly
-   pip, Docker and GitHub Actions updates. Confirm [version updates](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuring-dependabot-version-updates)
-   and repository alerts are enabled. The workflow builds and tests pull requests
-   and pushes. No automatic merges or deployments are configured here.
-3. Read release notes before accepting changes. [PyPDF2](https://pypi.org/project/PyPDF2/)
-   ended development at 3.0.x. The successor [pypdf](https://pypi.org/project/pypdf/)
-   handles PDF reads, splitting and merging here. [pdf2docx](https://pypi.org/project/pdf2docx/)
+## Release monitoring
+
+1. Run `python scripts/check_updates.py` weekly. It compares direct pins with
+   [PyPI](https://pypi.org/) without changing the installation. Registry
+   lookup failures produce a nonzero exit code. Review the changelogs before
+   accepting version updates. Check transitive dependencies separately with
+   `python -m pip list --outdated` in a fresh environment.
+2. The repository requests weekly Dependabot updates for pip, Docker and
+   GitHub Actions. Verify that Dependabot and repository alerts are enabled
+   in GitHub. CI checks JavaScript syntax, builds Docker and runs conversion
+   and discovery tests. It does not merge pull requests.
+3. [PyPDF2](https://pypi.org/project/PyPDF2/) development moved to
+   [pypdf](https://pypi.org/project/pypdf/). [pdf2docx](https://pypi.org/project/pdf2docx/)
    reports that Artifex no longer actively maintains it. Version 0.5.13 imports
-   the deprecated fitz alias. Test [PyMuPDF releases](https://pypi.org/project/PyMuPDF/)
-   with the DOCX fixture before upgrading. Evaluate a maintained replacement
-   with a representative document corpus. Keep the pinned pair until tested.
-4. Check [Bootstrap releases](https://github.com/twbs/bootstrap/releases) manually.
-   Dependabot does not track template URLs. Update CSS and JS together, verify
-   the npm tarball against its published integrity value, compare the distributed
-   files with jsDelivr and regenerate their SHA-384 integrity attributes.
-5. Check [Ghostscript releases](https://ghostscript.com/releases/gsdnld.html)
-   and Debian package updates separately. The binary comes from apt. Direct
-   Python pins do not freeze transitive packages or the Docker base image.
+   the deprecated fitz alias. Test [PyMuPDF](https://pypi.org/project/PyMuPDF/)
+   updates against the DOCX fixtures before rollout.
+4. Refresh the base image periodically for OS updates. Check Ghostscript and
+   Tesseract packages separately. The direct pins do not freeze transitive
+   packages or the Docker base. The self-hosted variable font comes from
+   @fontsource-variable/dm-sans 5.3.1 under the included SIL license.
