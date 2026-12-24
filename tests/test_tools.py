@@ -44,6 +44,35 @@ class ConversionCase(unittest.TestCase):
 
 
 class ConversionTests(ConversionCase):
+    def test_target_size(self):
+        pixels = Image.effect_noise((2000, 2000), 80)
+        data = io.BytesIO()
+        pixels.save(data, "JPEG", quality=100)
+        original = data.getvalue()
+        data.seek(0)
+        result = self.download("/compress-image", image_file=(data, "photo.jpg"), target_kb="300")
+        self.assertLessEqual(len(result.getvalue()), 300000)
+        Image.open(result).verify()
+
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            page.insert_text((30, 30), "Selectable")
+            page.insert_image(page.rect, stream=original)
+            source = doc.tobytes()
+        result = self.download("/compress-pdf", pdf_file=(io.BytesIO(source), "scan.pdf"), target_kb="300")
+        self.assertLessEqual(len(result.getvalue()), 300000)
+        with pymupdf.open(stream=result) as doc:
+            self.assertIn("Selectable", doc[0].get_text())
+            self.assertTrue(doc[0].get_images())
+
+    def test_size_validation(self):
+        for value in ("0", "1.5", "-3", "999999"):
+            response = self.client.post("/compress-image", data={"image_file": image(), "target_kb": value})
+            self.assertEqual(response.status_code, 400)
+        response = self.client.post("/compress-pdf", data={"pdf_file": pdf(pages=20), "target_kb": "1"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("larger", response.json["error"])
+
     def test_pages(self):
         paths = [rule.rule for rule in app.url_map.iter_rules() if "POST" in rule.methods]
         self.assertEqual(len(paths), 9)

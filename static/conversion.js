@@ -90,10 +90,13 @@ if (layout) {
 
 const slider = form.querySelector("#quality_slider");
 if (slider) {
+  const target = form.elements.target_kb;
   const update = () => {
+    slider.disabled = Boolean(target.value);
     const value = Number(slider.value);
     form.querySelector("#qualityValue").textContent = value + "%";
   };
+  target.addEventListener("input", update);
   slider.addEventListener("input", update);
   update();
 }
@@ -144,7 +147,8 @@ form.addEventListener("submit", event => {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    showStatus("Download started.", 100);
+    const result = data.get("target_kb") ? ` (${(xhr.response.size / 1000).toFixed(2)} KB)` : "";
+    showStatus(`Download started${result}.`, 100);
   };
   xhr.onloadend = () => { button.disabled = input.disabled = chosen.inert = false; };
   xhr.send(data);

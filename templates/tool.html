@@ -20,6 +20,10 @@
     <div id="file-chosen" aria-live="polite"></div>
     <div class="options">
       {% if slug.startswith('compress') %}
+      <label>Maximum size (KB)
+        <input type="number" name="target_kb" min="1" max="{{ limit_mb * 1024 * 1024 // 1000 }}" placeholder="e.g. 300">
+        <small>Optional. Overrides the slider. {{ 'PDF images may lose detail.' if is_pdf else 'Images may be resized.' }}</small>
+      </label>
       <label class="range" for="quality_slider">Compression <output id="qualityValue">75%</output>
         <input type="range" name="quality_slider" id="quality_slider" min="1" max="100" value="75">
         <small>Higher quality</small><small>Smaller file</small>

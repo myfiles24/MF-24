@@ -248,22 +248,69 @@ def save_pdf(upload, directory):
     return path
 
 
+def target_bytes(limit_mb):
+    raw = request.form.get("target_kb", "").strip()
+    if not raw:
+        return None
+    maximum = limit_mb * MIB // 1000
+    if not (raw.isascii() and raw.isdigit() and len(raw) <= len(str(maximum))
+            and 1 <= int(raw) <= maximum):
+        raise InvalidUpload(f"Enter a whole number from 1 to {maximum} KB.")
+    return int(raw) * 1000
+
+
+def encode_image(image, output, quality_level):
+    if output.suffix == ".png":
+        colors = 256 - round((100 - quality_level) * 224 / 99)
+        image.convert("RGBA").quantize(colors).save(output, optimize=True)
+    elif output.suffix == ".webp":
+        image.save(output, quality=quality_level)
+    else:
+        rgb(image).save(output, quality=quality_level, optimize=True, progressive=True)
+
+
+def fit_image(image, output, target):
+    # Always resize from the original to avoid compounding compression loss.
+    size = image.size
+    candidate = output.with_name("trial" + output.suffix)
+    for _ in range(7):
+        with image.resize(size, Image.Resampling.LANCZOS) as frame:
+            encode_image(frame, candidate, 35)
+            actual = candidate.stat().st_size
+            if actual <= target:
+                candidate.replace(output)
+                low, high = 36, 100
+                while low <= high:
+                    mid = (low + high) // 2
+                    encode_image(frame, candidate, mid)
+                    if candidate.stat().st_size <= target:
+                        candidate.replace(output)
+                        low = mid + 1
+                    else:
+                        high = mid - 1
+                return
+        scale = min(0.9, (target / actual) ** 0.5)
+        size = tuple(max(1, int(side * scale)) for side in size)
+    raise InvalidUpload("Cannot fit this image within the limit. Try a larger size.")
+
+
 @app.route("/compress-image", methods=["GET", "POST"])
 @conversion("image_file", 20)
 def compress_image_tool(files, directory):
-    level = quality()
+    target = target_bytes(20)
     ext = Path(files[0].filename).suffix.lower().lstrip(".")
     if ext not in ("jpg", "jpeg", "png", "webp"):
         raise InvalidUpload("Select a JPG, JPEG, PNG or WebP file.")
     output = directory / f"MyFiles24_compressed.{ext}"
     with open_image(files[0], IMAGE_FORMATS[ext]) as image:
-        if ext == "png":
-            colors = 256 - round((level - 1) * 224 / 99)
-            image.convert("RGBA").quantize(colors).save(output, optimize=True)
-        elif ext == "webp":
-            image.save(output, quality=101 - level)
+        if target:
+            if files[0].stream.seek(0, os.SEEK_END) <= target:
+                files[0].stream.seek(0)
+                files[0].save(output)
+            else:
+                fit_image(image, output, target)
         else:
-            rgb(image).save(output, quality=101 - level, optimize=True, progressive=True)
+            encode_image(image, output, 101 - quality())
     return output
 
 
@@ -315,10 +362,24 @@ def image_to_pdf_tool(files, directory):
 @app.route("/compress-pdf", methods=["GET", "POST"])
 @conversion("pdf_file", 15)
 def compress_pdf_tool(files, directory):
-    preset = ("/prepress", "/printer", "/ebook", "/screen")[(quality() - 1) // 25]
+    target = target_bytes(15)
     source = save_pdf(files[0], directory)
     name = secure_filename(Path(files[0].filename).stem)[:120] or "document"
     output = directory / f"MyFiles24_compressed_{name}.pdf"
+    if target:
+        if source.stat().st_size <= target:
+            source.replace(output)
+            return output
+        # Keep text and vector content intact. Retry from the original PDF.
+        for dpi, level in ((180, 85), (130, 75), (96, 60), (72, 45), (48, 30)):
+            with pymupdf.open(source) as doc:
+                doc.rewrite_images(dpi_threshold=dpi + 1, dpi_target=dpi, quality=level)
+                doc.save(output, garbage=3, deflate=True, use_objstms=1)
+            if output.stat().st_size <= target:
+                return output
+        raise InvalidUpload("Cannot fit this PDF within the limit. Try a larger size or split the PDF.")
+
+    preset = ("/prepress", "/printer", "/ebook", "/screen")[(quality() - 1) // 25]
     # Native Python services may lack the system executable included in Docker.
     if not GHOSTSCRIPT_PATH:
         dpi, quality_level = {
