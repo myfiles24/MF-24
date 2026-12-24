@@ -88,20 +88,66 @@ if (layout) {
   updateLayout();
 }
 
-const slider = form.querySelector("#quality_slider");
-if (slider) {
-  const target = form.elements.target_kb;
-  const update = () => {
-    slider.disabled = Boolean(target.value);
-    const value = Number(slider.value);
-    form.querySelector("#qualityValue").textContent = value + "%";
-  };
-  target.addEventListener("input", update);
-  slider.addEventListener("input", update);
-  update();
+const compression = form.querySelector("#compression");
+const localImage = form.querySelector("#local-image");
+const targetField = form.elements.target_kb;
+
+function targetKB() {
+  if (!compression || form.elements.mode.value !== "target") return 0;
+  return Number(form.elements.preset.value) || targetField.valueAsNumber;
 }
 
-form.addEventListener("submit", event => {
+function updateCompression() {
+  const targetMode = form.elements.mode.value === "target";
+  const custom = targetMode && form.elements.preset.value === "0";
+  const slider = form.elements.quality_slider;
+  slider.disabled = slider.closest("label").hidden = targetMode;
+  form.querySelector("#qualityValue").textContent = slider.value + "%";
+  form.querySelector("#tool-detail").hidden = targetMode;
+  form.querySelector("#target-options").hidden = !targetMode;
+  targetField.disabled = form.querySelector("#custom-size").hidden = !custom;
+  if (localImage) {
+    localImage.hidden = !targetMode;
+    form.querySelector(".remote").hidden = targetMode;
+    document.querySelector(".notice").hidden = targetMode;
+  }
+  const size = input.files[0]?.size;
+  const limit = targetKB() * 1000;
+  let estimate = "";
+  if (size && targetMode) {
+    estimate = size >= 1e6 ? (size / 1e6).toFixed(2) + " MB" : (size / 1000).toFixed(2) + " KB";
+    if (limit && targetField.validity.valid) {
+      const reduction = (100 * (1 - limit / size)).toFixed(1);
+      estimate += size <= limit ? " · Already within the limit" :
+        " → " + limit / 1000 + " KB · " + Number(reduction) + "% reduction needed";
+    }
+  }
+  form.querySelector("#estimate").textContent = estimate;
+  if (!button.disabled) showStatus("", 0);
+}
+
+function download(blob, name, limit) {
+  if (!blob.size || (limit && blob.size > limit)) {
+    showStatus("Could not meet this size limit. Try a larger target.", 0, true);
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  const result = limit ? ` (${(blob.size / 1000).toFixed(2)} KB)` : "";
+  showStatus(`Download started${result}.`, 100);
+}
+
+function setBusy(busy) {
+  button.disabled = input.disabled = chosen.inert = busy;
+  if (compression) compression.inert = busy;
+}
+
+form.addEventListener("submit", async event => {
   event.preventDefault();
   if (button.disabled) return;
   if (input.files.length < Number(form.dataset.minimum)) {
@@ -113,13 +159,36 @@ form.addEventListener("submit", event => {
     showStatus("The selected files exceed the total upload limit.", 0, true);
     return;
   }
+  const limit = targetKB() * 1000;
+  if (compression && form.elements.mode.value === "target" && !(limit > 0)) {
+    showStatus("Choose a target size or enter a whole number of KB.", 0, true);
+    return;
+  }
+  if (limit && localImage) {
+    const file = input.files[0];
+    setBusy(true);
+    showStatus("Compressing on this device…", null);
+    try {
+      if (typeof compressImageToTarget !== "function") {
+        throw new Error("Image compression did not load. Refresh this page and try again.");
+      }
+      const blob = await compressImageToTarget(file, limit);
+      const ext = file.name.split(".").pop().toLowerCase();
+      download(blob, "MyFiles24_compressed." + ext, limit);
+    } catch (error) {
+      showStatus(error.message, 0, true);
+    } finally {
+      setBusy(false);
+    }
+    return;
+  }
   const data = new FormData(form);
+  if (limit) data.set("target_kb", String(limit / 1000));
   const xhr = new XMLHttpRequest();
   xhr.open("POST", form.action);
   xhr.responseType = "blob";
   xhr.timeout = 180000;
-  button.disabled = input.disabled = true;
-  chosen.inert = true;
+  setBusy(true);
   showStatus("Uploading…", 0);
   xhr.upload.onprogress = event => {
     if (event.lengthComputable) showStatus("Uploading…", Math.floor(event.loaded * 100 / event.total));
@@ -140,16 +209,15 @@ form.addEventListener("submit", event => {
       showStatus(message, 0, true);
       return;
     }
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(xhr.response);
-    link.download = filename[1];
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    const result = data.get("target_kb") ? ` (${(xhr.response.size / 1000).toFixed(2)} KB)` : "";
-    showStatus(`Download started${result}.`, 100);
+    download(xhr.response, filename[1], limit);
   };
-  xhr.onloadend = () => { button.disabled = input.disabled = chosen.inert = false; };
+  xhr.onloadend = () => setBusy(false);
   xhr.send(data);
 });
+
+if (compression) {
+  compression.querySelector("#modes").hidden = false;
+  compression.addEventListener("input", updateCompression);
+  input.addEventListener("change", updateCompression);
+  updateCompression();
+}

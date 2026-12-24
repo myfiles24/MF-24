@@ -48,7 +48,7 @@
     {% for item in tools %}
     <a class="tool-card" data-type="{{ item.category }}" data-local="{{ item.local|lower }}" href="{{ url_for(item.endpoint) }}">
       {{ document(item) }}
-      <div><h2>{{ item.name }}</h2><p>{{ item.description }}</p>{% if item.local %}<span class="local-tag">{{ icon("shield",15) }}On device</span>{% else %}<span class="local-tag remote">{{ icon("upload",15) }}Server upload</span>{% endif %}</div>
+      <div><h2>{{ item.name }}</h2><p>{{ item.description }}</p>{% if item.slug == "compress-image" %}<span class="local-tag">{{ icon("shield",15) }}Target size on device</span>{% elif item.local %}<span class="local-tag">{{ icon("shield",15) }}On device</span>{% else %}<span class="local-tag remote">{{ icon("upload",15) }}Server upload</span>{% endif %}</div>
       {{ icon("arrow",19) }}
     </a>
     {% endfor %}

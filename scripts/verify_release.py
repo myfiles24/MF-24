@@ -34,7 +34,7 @@ def verify(origin, canonical):
             marker in page for marker in ('class="conversion-form"', 'id="editor"')
         ):
             raise RuntimeError(f"Missing form on {path}")
-    assets = ["site.js", "conversion.js", "site.css", "editor.js", "local.js", "pdf-editor.js",
+    assets = ["site.js", "conversion.js", "image-target.js", "site.css", "editor.js", "local.js", "pdf-editor.js",
               "utilities.js", "vendor/pdf-lib.min.js", "vendor/qrcode.js"]
     for name in assets:
         if get("/static/" + name) != (ROOT / "static" / name).read_bytes():

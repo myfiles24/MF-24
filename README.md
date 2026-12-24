@@ -51,7 +51,18 @@ asset download. The inputs and generated results stay in the browser.
 | On device | Rotate, remove, reorder, extract and watermark PDF pages | Up to 20 MiB and 300 pages. Use unsigned, unencrypted PDFs. Forms, bookmarks and links can change. Removing pages does not securely redact data. Watermarks use the built-in Helvetica Bold character set. |
 | On device | Image to Base64 and Base64 to image | Up to 3 MiB of image data. Same pixel limits as above. |
 | On device | QR codes, word count, text case and JSON formatting | QR codes accept up to 1,000 UTF-8 bytes. Text inputs allow 250,000 UTF-16 units. Word count splits on whitespace. JSON formatting preserves key order and number tokens. |
-| Server upload | Merge, split and compress PDF, PDF to Word, images or ZIP, image to PDF, compress and convert images | Review the order and remove unwanted files before submitting multi-file jobs. See the [server limits](MAINTENANCE.md#safety-and-compatibility). |
+| On device | Compress Image in Target file size mode | JPG, PNG and WebP up to 20 MiB and 24 megapixels. Percentage mode still uses the server. |
+| Server upload | Merge, split and compress PDF, PDF to Word, images or ZIP, image to PDF, percentage image compression and image conversion | Review the order and remove unwanted files before submitting multi-file jobs. See the [server limits](MAINTENANCE.md#safety-and-compatibility). |
+
+### Compress to a target size
+
+Choose **Target file size** on Compress Image or Compress PDF, then pick a preset
+or enter a custom limit in whole KB. A 300 KB limit means at most 300,000 bytes.
+Files already within the limit are returned unchanged, including their metadata.
+JPEG and WebP use an adjustable quality setting. If needed, the browser reduces
+pixel dimensions proportionally. PNG uses resizing because canvas ignores PNG
+quality settings. PDF processing uses PyMuPDF to optimize embedded images without
+rasterizing pages. If a target cannot be met, the tool asks for a larger limit.
 
 The [iLovePDF Node SDK](https://www.npmjs.com/package/@ilovepdf/ilovepdf-nodejs)
 illustrates a remote job flow with file transfer, processing and download.

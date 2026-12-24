@@ -57,7 +57,7 @@ def check(page, width):
 
     def visit(slug):
         assert not errors, errors
-        page.goto(ORIGIN + "/" + slug)
+        page.goto(ORIGIN + "/" + slug, wait_until="networkidle")
         page.evaluate("document.fonts.ready")
         assert page.locator("#editor").is_visible(), slug
         requests.clear()
@@ -164,7 +164,7 @@ def check_crop_recovery(page):
     requests = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": 360, "height": 780})
-    page.goto(ORIGIN + "/crop-image")
+    page.goto(ORIGIN + "/crop-image", wait_until="networkidle")
     page.evaluate("document.fonts.ready")
     page.on("request", lambda req: requests.append(req.url))
 
@@ -247,6 +247,82 @@ def check_crop_recovery(page):
     print("Crop export, retry, manual save and 12 MP photo passed")
 
 
+def check_target_size(page):
+    page.set_viewport_size({"width": 320, "height": 900})
+    errors, uploads = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda req: uploads.append(req.url) if req.method == "POST" else None)
+    page.set_default_timeout(15000)
+
+    def select_target(slug):
+        page.goto(ORIGIN + "/compress-" + slug)
+        page.get_by_role("radio", name="Target file size").check()
+        assert page.is_hidden("#quality_slider")
+        assert page.get_by_role("radio", name="300 KB").is_checked()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    def download():
+        with page.expect_download() as result:
+            page.click(".action")
+        return result.value.path().read_bytes()
+
+    select_target("image")
+    assert page.is_visible("#local-image")
+    picker = page.locator("input[type=file]")
+    photo = io.BytesIO()
+    Image.effect_noise((2000, 2000), 80).save(photo, "JPEG", quality=100)
+    jpg = photo.getvalue()
+    picker.set_input_files(dict(name="photo.jpg", mimeType="image/jpeg", buffer=jpg))
+    assert "reduction needed" in page.inner_text("#estimate")
+    data = download()
+    print("Local JPEG:", len(jpg), "to", len(data))
+    assert 0 < len(data) <= 300000
+    with Image.open(io.BytesIO(data)) as image:
+        assert image.format == "JPEG" and image.width == image.height < 2000
+        image.load()
+    for fmt in ("PNG", "WEBP"):
+        source = io.BytesIO()
+        Image.effect_noise((800, 400), 80).save(source, fmt)
+        picker.set_input_files(dict(name="sample." + fmt.lower(), mimeType="image/" + fmt.lower(),
+                                    buffer=source.getvalue()))
+        page.get_by_role("radio", name="Custom").check()
+        page.fill("[name=target_kb]", "35")
+        data = download()
+        assert 0 < len(data) <= 35000
+        with Image.open(io.BytesIO(data)) as image:
+            assert image.format == fmt and abs(image.width - 2 * image.height) <= 1
+            image.load()
+    page.get_by_role("radio", name="1 MB").check()
+    picker.set_input_files(picture())
+    assert "Already within" in page.inner_text("#estimate")
+    assert download() == picture()["buffer"]
+    assert not uploads, uploads
+    page.get_by_role("radio", name="Percentage").check()
+    assert page.is_visible("#quality_slider") and page.is_hidden("#local-image")
+    assert page.is_disabled("[name=target_kb]")
+
+    select_target("pdf")
+    with pymupdf.open() as doc:
+        p = doc.new_page()
+        p.insert_text((30, 30), "Selectable")
+        p.insert_image(p.rect, stream=jpg)
+        doc.new_page().insert_text((30, 30), "Second")
+        pdf = doc.tobytes()
+    picker.set_input_files(dict(name="sample.pdf", mimeType="application/pdf", buffer=pdf))
+    data = download()
+    print("Server PDF:", len(pdf), "to", len(data))
+    assert 0 < len(data) <= 300000
+    with pymupdf.open(stream=data) as doc:
+        assert [p.get_text().strip() for p in doc] == ["Selectable", "Second"]
+        assert doc[0].get_images()
+    page.get_by_role("radio", name="Custom").check()
+    page.fill("[name=target_kb]", "1")
+    page.click(".action")
+    page.wait_for_selector(".conversion-status.text-danger")
+    assert "larger" in page.inner_text(".conversion-status")
+    assert not errors, errors
+
+
 def check_uploads(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -311,6 +387,7 @@ if __name__ == "__main__":
                       if route.request.url.startswith(ORIGIN + "/") else route.abort())
         check_crop_recovery(context.new_page())
         check_uploads(context.new_page())
+        check_target_size(context.new_page())
         for width in (360, 1280):
             check(context.new_page(), width)
         browser.close()

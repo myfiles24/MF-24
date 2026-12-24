@@ -27,7 +27,7 @@
   <script type="application/ld+json">{{ schema|tojson }}</script>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='dm-sans.woff2') }}" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css', v=2) }}">
   <script src="{{ url_for('static', filename='site.js') }}" defer></script>
   {% if request.endpoint == 'home' %}
   <meta name="google-site-verification" content="vB6-DkVjMUiwg72OoUneLXt2zCtZCbir4X8DwZqVQ0A">
@@ -38,7 +38,7 @@
     gtag('js', new Date());
     gtag('config', 'G-LV5C0G3K6F');
   </script>
-  {% elif tool is not defined or not tool.local %}
+  {% elif tool is not defined or (not tool.local and tool.slug != 'compress-image') %}
   <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
   new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
   j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=

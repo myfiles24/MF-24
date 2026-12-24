@@ -10,6 +10,9 @@
   {% set slug = tool.slug %}
   <form class="conversion-form" enctype="multipart/form-data" method="post" data-limit="{{ limit_mb }}" data-minimum="{{ minimum }}">
     <p class="local-tag remote">{{ icon("upload",18) }}Server upload · Files are sent for processing</p>
+    {% if slug == 'compress-image' %}
+    <p class="local-tag" id="local-image" hidden>{{ icon("shield",18) }}On device · Your image stays in this browser</p>
+    {% endif %}
     <label id="drop-area">
       <input type="file" name="{{ field }}" aria-label="Choose {{ 'files' if multiple else 'a file' }}" required
         accept="{{ 'application/pdf' if is_pdf else 'image/jpeg,image/png,image/webp' if slug == 'compress-image' else 'image/*,.heic' }}" {% if multiple %}multiple{% endif %}>
@@ -18,17 +21,37 @@
       <small>{{ 'PDF' if is_pdf else 'JPG, PNG, WebP' if slug == 'compress-image' else 'Images' }} · {{ limit_mb }} MiB maximum total</small>
     </label>
     <div id="file-chosen" aria-live="polite"></div>
-    <div class="options">
-      {% if slug.startswith('compress') %}
-      <label>Maximum size (KB)
-        <input type="number" name="target_kb" min="1" max="{{ limit_mb * 1024 * 1024 // 1000 }}" placeholder="e.g. 300">
-        <small>Optional. Overrides the slider. {{ 'PDF images may lose detail.' if is_pdf else 'Images may be resized.' }}</small>
-      </label>
+    {% if slug.startswith('compress') %}
+    <div id="compression">
+      <fieldset class="choices" id="modes" hidden>
+        <legend>Compression mode</legend>
+        <label><input type="radio" name="mode" value="percentage" checked><span>Percentage</span></label>
+        <label><input type="radio" name="mode" value="target"><span>Target file size</span></label>
+      </fieldset>
       <label class="range" for="quality_slider">Compression <output id="qualityValue">75%</output>
         <input type="range" name="quality_slider" id="quality_slider" min="1" max="100" value="75">
         <small>Higher quality</small><small>Smaller file</small>
       </label>
-      {% elif slug in ['image-to-image', 'pdf-to-images'] %}
+      <div id="target-options" hidden>
+        <fieldset class="choices">
+          <legend>Maximum file size</legend>
+          {% for kb in [50, 100, 200, 300, 500, 1000, 0] %}
+          <label>
+            <input type="radio" name="preset" value="{{ kb }}" {% if kb == 300 %}checked{% endif %}>
+            <span>{{ 'Custom' if not kb else '1 MB' if kb == 1000 else kb ~ ' KB' }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <label id="custom-size" hidden>Custom size (KB)
+          <input type="number" name="target_kb" min="1" max="{{ limit_mb * 1024 * 1024 // 1000 }}" step="1" placeholder="e.g. 250" required disabled>
+        </label>
+        <p id="estimate" aria-live="polite"></p>
+        <p class="hint">The download will be at or below your limit. {% if is_pdf %}PDF images may lose detail. Text and pages are preserved.{% else %}Images may be resized proportionally. Animated images use the first frame when compressed.{% endif %}</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="options">
+      {% if slug in ['image-to-image', 'pdf-to-images'] %}
       <label>Output format<select name="output_format" id="output_format">
         {% for ext in (['png','jpg'] if is_pdf else ['png','jpg','webp','gif','heic']) %}
         <option value="{{ ext }}">{{ ext|upper }}</option>
@@ -41,7 +64,8 @@
       <label>Word layout<select name="mode"><option value="auto">Auto layout</option><option value="text">Editable text only</option></select></label>
       {% endif %}
     </div>
-    <p class="hint">{{ tool.detail }}</p>
+    {% endif %}
+    <p class="hint" id="tool-detail">{{ tool.detail }}</p>
     <button class="action" type="submit">{{ tool.button }}{{ icon("arrow",18) }}</button>
     <div class="progress" hidden><div id="progressBar" role="progressbar" aria-label="Upload progress"></div></div>
     <div class="conversion-status" role="status" aria-live="polite"></div>
@@ -54,5 +78,8 @@
     {% endfor %}
   </nav>
 </section>
-<script src="{{ url_for('static', filename='conversion.js') }}" defer></script>
+{% if slug == 'compress-image' %}
+<script src="{{ url_for('static', filename='image-target.js') }}" defer></script>
+{% endif %}
+<script src="{{ url_for('static', filename='conversion.js', v=2) }}" defer></script>
 {% endblock %}
